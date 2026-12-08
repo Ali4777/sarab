@@ -1,0 +1,635 @@
+/* Sarab | سراب — الخلفية
+   - قواعد الشبكة: القائمة البيضاء، الجدولة، التخفي الكامل، سكربتات المكافحة المتعلَّمة، قوائم الحجب العالمية
+   - تسجيل السكربتات حسب الإعدادات (بصمة المتصفح، النوافذ المنبثقة، الكوكيز)
+   - سجل الاكتشافات + التعلّم التلقائي
+   - الإحصائيات، تتبّع المتعقّبين لكل تبويب، إغلاق النوافذ الدعائية
+   - تحديث القوائم يوميًا، فحص تحديثات Sarab من GitHub، النسخ الاحتياطي */
+importScripts('i18n.js', 'lib/filters.js');
+
+const ALLOW_RULE_ID = 1000;   // إيقاف الحماية (يدوي + الجدول)
+const STEALTH_RULE_ID = 1001; // المستوى 3
+const ANTI_RULE_ID = 1002;    // سكربتات مكافحة متعلَّمة
+const LIST_RULE_START = 10000;
+const MAX_LOG = 1000;
+const UPDATE_REPO = 'Ali4777/sarab';
+const EXT_ORIGIN = chrome.runtime.getURL('');
+const norm = (h) => (h || '').toLowerCase().replace(/^www\./, '');
+const CAUGHT = new Set(['wall_removed', 'notice', 'manual']);
+
+const LIST_CATALOG = [
+  { id: 'easylist', name: 'EasyList', url: 'https://easylist.to/easylist/easylist.txt', cat: 'ads', on: true },
+  { id: 'liste_ar', name: 'Liste AR', url: 'https://easylist-downloads.adblockplus.org/Liste_AR.txt', cat: 'ads', on: true },
+  { id: 'antiadblock', name: 'Adblock Warning Removal List', url: 'https://easylist-downloads.adblockplus.org/antiadblockfilters.txt', cat: 'anti', on: true },
+  { id: 'easyprivacy', name: 'EasyPrivacy', url: 'https://easylist.to/easylist/easyprivacy.txt', cat: 'trackers', on: true, feature: 'trackers' },
+  { id: 'cookies', name: 'EasyList Cookie List', url: 'https://secure.fanboy.co.nz/fanboy-cookiemonster.txt', cat: 'cookie', on: true, feature: 'cookies' }
+];
+
+const DEFAULT_SETTINGS = {
+  notify: true, autoLearn: true, trackers: true, fingerprint: true, cookies: true, popups: true,
+  videoAds: true, updateCheck: true, schedules: [], focusSites: []
+};
+
+/* ======================= الحالة ======================= */
+async function getState() {
+  const d = await chrome.storage.local.get(['allowlist', 'custom', 'adaptive', 'settings']);
+  return {
+    allowlist: d.allowlist || [],
+    custom: d.custom || {},
+    adaptive: d.adaptive || {},
+    settings: Object.assign({}, DEFAULT_SETTINGS, d.settings || {})
+  };
+}
+
+async function getLists() {
+  const { lists } = await chrome.storage.local.get('lists');
+  const out = [];
+  const known = new Map((lists || []).map(l => [l.id, l]));
+  for (const c of LIST_CATALOG) out.push(Object.assign({ id: c.id, enabled: c.on, lastUpdate: 0, error: '', counts: null }, known.get(c.id) || {}, { name: c.name, url: c.url, cat: c.cat, feature: c.feature, builtin: true }));
+  for (const l of (lists || [])) if (!LIST_CATALOG.some(c => c.id === l.id)) out.push(l);   // قوائم أضافها المستخدم
+  return out;
+}
+
+/* ======================= الجدولة (فكرة 10) ======================= */
+function scheduleActive(s, now = new Date()) {
+  if (!s.enabled || !s.site) return false;
+  const day = now.getDay();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const toMin = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  const a = toMin(s.from), b = toMin(s.to);
+  const inRange = a <= b ? (mins >= a && mins < b) : (mins >= a || mins < b);   // يدعم الفترات بعد منتصف الليل
+  const dayOk = !s.days || !s.days.length || s.days.includes(a <= b || mins >= a ? day : (day + 6) % 7);
+  return inRange && dayOk;
+}
+function effectiveAllowlist(st) {
+  const sched = (st.settings.schedules || []).filter(s => scheduleActive(s)).map(s => norm(s.site));
+  return [...new Set([...st.allowlist, ...sched])];
+}
+
+/* ======================= قواعد Sarab الديناميكية ======================= */
+async function syncDynamicRules(st) {
+  const allow = effectiveAllowlist(st);
+  const add = [];
+  if (allow.length) add.push({
+    id: ALLOW_RULE_ID, priority: 100, action: { type: 'allowAllRequests' },
+    condition: { requestDomains: allow, resourceTypes: ['main_frame', 'sub_frame'] }
+  });
+  const lvl3 = Object.keys(st.adaptive).filter(h => st.adaptive[h].level >= 3);
+  if (lvl3.length) add.push({
+    id: STEALTH_RULE_ID, priority: 50, action: { type: 'allow' },
+    condition: { initiatorDomains: lvl3, resourceTypes: ['script', 'xmlhttprequest', 'image', 'ping', 'other', 'sub_frame'] }
+  });
+  const anti = [...new Set(Object.values(st.adaptive).flatMap(a => a.antiHosts || []))];
+  if (anti.length) add.push({
+    id: ANTI_RULE_ID, priority: 60, action: { type: 'redirect', redirect: { extensionPath: '/stubs/noop.js' } },
+    condition: { requestDomains: anti, resourceTypes: ['script'] }
+  });
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [ALLOW_RULE_ID, STEALTH_RULE_ID, ANTI_RULE_ID], addRules: add });
+  try {
+    await chrome.declarativeNetRequest.updateEnabledRulesets(st.settings.trackers ? { enableRulesetIds: ['trackers'] } : { disableRulesetIds: ['trackers'] });
+  } catch (e) {}
+}
+
+async function registerScripts(st) {
+  const allow = effectiveAllowlist(st);
+  try { await chrome.scripting.unregisterContentScripts(); } catch (e) {}
+  const base = { matches: ['<all_urls>'], allFrames: true, runAt: 'document_start', persistAcrossSessions: true };
+  if (allow.length) base.excludeMatches = allow.flatMap(d => [`*://${d}/*`, `*://*.${d}/*`]);
+  const scripts = [
+    { id: 'sarab-stealth', js: ['content/stealth.js'], world: 'MAIN', ...base },
+    { id: 'sarab-cleaner', js: ['content/cleaner.js'], css: ['content/cosmetic.css'], ...base }
+  ];
+  if (st.settings.fingerprint) scripts.push({ id: 'sarab-fp', js: ['content/fp.js'], world: 'MAIN', ...base });
+  if (st.settings.popups) scripts.push({ id: 'sarab-popups', js: ['content/popups.js'], world: 'MAIN', ...base, allFrames: false });
+  if (st.settings.cookies) scripts.push({ id: 'sarab-consent', js: ['content/consent.js'], ...base });
+  await chrome.scripting.registerContentScripts(scripts);
+}
+
+async function applyAll() {
+  const st = await getState();
+  await syncDynamicRules(st);
+  await registerScripts(st);
+  await chrome.storage.session.set({ schedKey: effectiveAllowlist(st).sort().join(',') });
+}
+
+/* ======================= قوائم الحجب العالمية (فكرة 1) ======================= */
+let caches = null;   // { cosmetic: Map, cookieGeneric: [], popupDomains: Set, trackerDomains: Set, adDomains: Set }
+const BUILTIN_TRACKERS = ['google-analytics.com', 'analytics.google.com', 'hotjar.com', 'hotjar.io', 'clarity.ms', 'mixpanel.com',
+  'mxpnl.com', 'segment.com', 'segment.io', 'amplitude.com', 'fullstory.com', 'mouseflow.com', 'crazyegg.com', 'chartbeat.com',
+  'chartbeat.net', 'nr-data.net', 'mc.yandex.ru', 'analytics.tiktok.com', 'analytics.twitter.com', 'ads-twitter.com',
+  'px.ads.linkedin.com', 'snap.licdn.com', 'bat.bing.com', 'tr.snapchat.com', 'sc-static.net', 'heapanalytics.com', 'smartlook.com',
+  'luckyorange.com', 'luckyorange.net', 'inspectlet.com', 'scorecardresearch.com', 'quantserve.com', 'permutive.com', 'id5-sync.com',
+  'rlcdn.com', 'anonymised.io', 'googletagmanager.com', 'facebook.com', 'facebook.net', 'doubleverify.com', 'moatads.com'];
+let builtinAdDomains = [];
+
+async function loadBuiltinDomains() {
+  if (builtinAdDomains.length) return;
+  try {
+    const rules = await (await fetch(chrome.runtime.getURL('rules/ads.json'))).json();
+    builtinAdDomains = (rules.find(r => r.id === 10) || { condition: { requestDomains: [] } }).condition.requestDomains;
+  } catch (e) {}
+}
+
+async function enabledCompiled(st, lists) {
+  const ids = lists.filter(l => l.enabled && (!l.feature || st.settings[l.feature])).map(l => l.id);
+  const got = await chrome.storage.local.get(ids.map(i => 'fl_' + i));
+  return ids.map(i => ({ id: i, cat: (lists.find(l => l.id === i) || {}).cat, data: got['fl_' + i] })).filter(x => x.data);
+}
+
+async function buildCaches() {
+  await loadBuiltinDomains();
+  const st = await getState();
+  const lists = await getLists();
+  const comp = await enabledCompiled(st, lists);
+  const cosmetic = new Map(), exc = new Map();
+  let cookieGeneric = [];
+  const popupDomains = new Set(), trackerDomains = new Set(BUILTIN_TRACKERS), adDomains = new Set(builtinAdDomains);
+  for (const c of comp) {
+    for (const [d, sels] of Object.entries(c.data.cosmetic || {})) cosmetic.set(d, (cosmetic.get(d) || []).concat(sels));
+    for (const [d, sels] of Object.entries(c.data.cosmeticExc || {})) exc.set(d, (exc.get(d) || []).concat(sels));
+    if (c.cat === 'cookie') cookieGeneric = cookieGeneric.concat(c.data.generic || []);
+    for (const d of c.data.popupDomains || []) popupDomains.add(d);
+    const target = c.cat === 'trackers' ? trackerDomains : adDomains;
+    for (const d of c.data.domains || []) target.add(d);
+  }
+  caches = { cosmetic, exc, cookieGeneric: [...new Set(cookieGeneric)], popupDomains, trackerDomains, adDomains };
+  return caches;
+}
+const getCaches = async () => caches || buildCaches();
+
+const inSet = (set, host) => {
+  let h = norm(host);
+  while (h) { if (set.has(h)) return true; const i = h.indexOf('.'); if (i < 0) break; h = h.slice(i + 1); }
+  return false;
+};
+
+async function applyLists() {
+  const st = await getState();
+  const lists = await getLists();
+  const comp = await enabledCompiled(st, lists);
+  const built = SarabFilters.buildRules(comp.map(c => c.data), { startId: LIST_RULE_START, maxRules: 25000 });
+  const existing = (await chrome.declarativeNetRequest.getDynamicRules()).filter(r => r.id >= LIST_RULE_START).map(r => r.id);
+  let rules = built.rules;
+  // إذا رفض Chrome قاعدة واحدة نحذفها ونعيد المحاولة (بدل أن تفشل القائمة كلها)
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try {
+      await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: existing, addRules: rules });
+      break;
+    } catch (e) {
+      const msgTxt = String(e.message || e);
+      const m = msgTxt.match(/id (\d+)/i);
+      if (m) { const bad = Number(m[1]); rules = rules.filter(r => r.id !== bad); continue; }
+      console.warn('Sarab lists apply failed', msgTxt);
+      if (rules.some(r => r.condition.urlFilter)) { rules = rules.filter(r => !r.condition.urlFilter); continue; }
+      rules = []; // آخر حل: نبقي قواعد Sarab الأساسية فقط
+    }
+  }
+  await chrome.storage.local.set({ listSummary: { rules: rules.length, domains: built.domainCount, truncated: built.truncated, t: Date.now() } });
+  caches = null;
+  await buildCaches();
+}
+
+async function updateLists(force) {
+  const lists = await getLists();
+  const now = Date.now();
+  let changed = false;
+  for (const l of lists) {
+    if (!l.enabled) continue;
+    if (!force && now - (l.lastUpdate || 0) < 20 * 3600 * 1000) continue;
+    try {
+      const res = await fetch(l.url, { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      if (text.length < 50) throw new Error('empty');
+      const p = SarabFilters.parseList(text);
+      await chrome.storage.local.set({ ['fl_' + l.id]: p });
+      l.lastUpdate = now; l.error = '';
+      l.counts = { domains: p.domains.length, rules: p.urlRules.length + p.allowRules.length, cosmetic: Object.values(p.cosmetic).reduce((n, a) => n + a.length, 0) + p.generic.length };
+      changed = true;
+    } catch (e) {
+      l.error = String(e.message || e).slice(0, 120);
+    }
+  }
+  await chrome.storage.local.set({ lists: lists.map(({ name, url, cat, feature, builtin, ...rest }) => (builtin ? rest : { name, url, cat, ...rest })) });
+  if (changed || force) await applyLists();
+  return getLists();
+}
+
+/* ======================= الإحصائيات (فكرة 8) وتتبّع التبويبات (فكرة 5) ======================= */
+const TYPE_BYTES = { script: 40000, image: 25000, sub_frame: 80000, xmlhttprequest: 4000, media: 400000, stylesheet: 15000, font: 30000, ping: 500, other: 3000 };
+let stats = null, tabs = null, flushTimer = null;
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+async function loadStats() {
+  if (!stats) stats = (await chrome.storage.local.get('stats')).stats || { days: {}, sites: {}, domains: {}, since: Date.now() };
+  if (!tabs) tabs = (await chrome.storage.session.get('tabs')).tabs || {};
+}
+function scheduleFlush() {
+  if (flushTimer) return;
+  flushTimer = setTimeout(async () => {
+    flushTimer = null;
+    // تقليم: أعلى 400 دومين و300 موقع و120 يومًا
+    const trim = (o, n) => { const e = Object.entries(o); if (e.length > n * 1.2) return Object.fromEntries(e.sort((a, b) => (b[1].n || b[1]) - (a[1].n || a[1])).slice(0, n)); return o; };
+    stats.domains = trim(stats.domains, 400);
+    stats.sites = trim(stats.sites, 300);
+    const days = Object.keys(stats.days).sort();
+    while (days.length > 120) delete stats.days[days.shift()];
+    await chrome.storage.local.set({ stats });
+    await chrome.storage.session.set({ tabs });
+  }, 3000);
+}
+function bump(kind, n = 1, bytes = 0, site) {
+  const d = today();
+  const day = stats.days[d] = stats.days[d] || { ads: 0, trackers: 0, popups: 0, cookies: 0, bytes: 0 };
+  day[kind] = (day[kind] || 0) + n;
+  day.bytes += bytes;
+  if (site) {
+    const s = stats.sites[site] = stats.sites[site] || { ads: 0, trackers: 0, n: 0 };
+    if (kind === 'ads' || kind === 'trackers') { s[kind]++; s.n++; }
+  }
+  scheduleFlush();
+}
+
+async function countBlocked(d) {
+  if (d.tabId < 0 || d.type === 'main_frame') return;
+  await loadStats();
+  const c = await getCaches();
+  let host;
+  try { host = norm(new URL(d.url).hostname); } catch (e) { return; }
+  const isTracker = inSet(c.trackerDomains, host);
+  const kind = isTracker ? 'trackers' : 'ads';
+  const t = tabs[d.tabId] = tabs[d.tabId] || { site: '', ads: 0, trackers: 0, hosts: {} };
+  t[kind]++;
+  const hk = (isTracker ? 't:' : 'a:') + host;
+  t.hosts[hk] = (t.hosts[hk] || 0) + 1;
+  stats.domains[host] = (stats.domains[host] || 0) + 1;
+  bump(kind, 1, TYPE_BYTES[d.type] || 3000, t.site);
+}
+
+chrome.webRequest.onErrorOccurred.addListener((d) => {
+  if (d.error === 'net::ERR_BLOCKED_BY_CLIENT') countBlocked(d);
+}, { urls: ['<all_urls>'] });
+chrome.webRequest.onBeforeRedirect.addListener((d) => {
+  if (d.redirectUrl && d.redirectUrl.startsWith(EXT_ORIGIN)) countBlocked(d);
+}, { urls: ['<all_urls>'] });
+
+chrome.webNavigation.onCommitted.addListener(async (d) => {
+  if (d.frameId !== 0) return;
+  await loadStats();
+  let site = '';
+  try { site = norm(new URL(d.url).hostname); } catch (e) {}
+  tabs[d.tabId] = { site, ads: 0, trackers: 0, hosts: {} };
+  scheduleFlush();
+});
+chrome.tabs.onRemoved.addListener(async (id) => { await loadStats(); delete tabs[id]; scheduleFlush(); });
+
+/* ======================= النوافذ المنبثقة الدعائية (فكرة 3) ======================= */
+const openerOf = new Map();   // tabId الجديد → التبويب المصدر
+chrome.webNavigation.onCreatedNavigationTarget.addListener(async (d) => {
+  openerOf.set(d.tabId, { src: d.sourceTabId, t: Date.now() });
+  checkPopup(d.tabId, d.url);
+});
+chrome.webNavigation.onBeforeNavigate.addListener((d) => {
+  if (d.frameId === 0 && openerOf.has(d.tabId)) checkPopup(d.tabId, d.url);
+});
+async function checkPopup(tabId, url) {
+  const o = openerOf.get(tabId);
+  if (!o || Date.now() - o.t > 15000 || !url || url === 'about:blank') return;
+  const st = await getState();
+  if (!st.settings.popups) return;
+  let host, srcSite = '';
+  try { host = norm(new URL(url).hostname); } catch (e) { return; }
+  try { const src = await chrome.tabs.get(o.src); srcSite = norm(new URL(src.url).hostname); } catch (e) {}
+  if (srcSite && effectiveAllowlist(st).includes(srcSite)) return;
+  const c = await getCaches();
+  if (inSet(c.adDomains, host) || inSet(c.popupDomains, host)) {
+    openerOf.delete(tabId);
+    chrome.tabs.remove(tabId).catch(() => {});
+    chrome.tabs.update(o.src, { active: true }).catch(() => {});
+    await loadStats();
+    bump('popups', 1, 150000, srcSite);
+  }
+}
+
+/* ======================= سجل الاكتشافات + التعلّم ======================= */
+let queue = Promise.resolve();
+const serial = (fn) => (queue = queue.then(fn, fn));
+
+async function handleDetection(msg, sender) {
+  const host = norm(msg.host);
+  const tabHost = sender.tab ? norm(new URL(sender.tab.url || 'http://x').hostname) : host;
+  const site = tabHost || host;
+  const st = await getState();
+  const { log = [] } = await chrome.storage.local.get('log');
+  const now = Date.now();
+  if (log.some(e => e.site === site && e.kind === msg.kind && e.detail === msg.detail && now - e.t < 600000)) return;
+
+  const caught = CAUGHT.has(msg.kind);
+  const entry = { t: now, site, frameHost: host, url: msg.url, kind: msg.kind, detail: msg.detail, caught, actions: [] };
+  const a = st.adaptive[site] || { level: 1, catches: 0, learned: [], antiHosts: [], history: [] };
+  let rulesChanged = false;
+
+  if (msg.kind === 'anti_script' && st.settings.autoLearn) {
+    try {
+      const h = norm(new URL(msg.detail.split(' ')[0]).hostname);
+      if (h && !a.antiHosts.includes(h)) { a.antiHosts.push(h); entry.actions.push({ k: 'a_anti', v: h }); rulesChanged = true; }
+    } catch (e) {}
+  }
+  if (caught) {
+    a.catches++;
+    const safeSel = msg.selector && !/^[a-z0-9]+$/i.test(msg.selector.trim()) && msg.selector.length >= 3;
+    if (safeSel && st.settings.autoLearn) {
+      const arr = st.custom[site] || [];
+      if (!arr.includes(msg.selector)) {
+        arr.push(msg.selector); st.custom[site] = arr;
+        a.learned.push(msg.selector);
+        entry.actions.push({ k: 'a_learn', v: msg.selector });
+      }
+    }
+    if (st.settings.autoLearn && a.level < 3) {
+      const lastUp = a.history.length ? a.history[a.history.length - 1].t : 0;
+      if (a.level === 1 || msg.kind === 'manual' || now - lastUp > 3600000) {
+        a.level++;
+        a.history.push({ t: now, level: a.level });
+        entry.actions.push({ k: 'a_level', v: a.level });
+        if (a.level === 3) rulesChanged = true;
+      }
+    }
+  }
+  entry.levelAfter = a.level;
+  st.adaptive[site] = a;
+  log.unshift(entry);
+  if (log.length > MAX_LOG) log.length = MAX_LOG;
+  await chrome.storage.local.set({ log, adaptive: st.adaptive, custom: st.custom });
+  if (rulesChanged) await syncDynamicRules(st);
+
+  if (caught && sender.tab) {
+    chrome.action.setBadgeBackgroundColor({ tabId: sender.tab.id, color: '#e8445a' });
+    if (st.settings.notify) {
+      const lang = await gbGetLang();
+      chrome.notifications.create('det|' + sender.tab.id + '|' + now, {
+        type: 'basic', iconUrl: 'icons/128.png',
+        title: gbT(lang, 'nTitle', site),
+        message: gbT(lang, 'k_' + msg.kind) + (entry.actions.length ? '\n' + entry.actions.map(x => gbAction(lang, x)).join(' • ') : '') + '\n' + gbT(lang, 'nClick'),
+        priority: 1
+      });
+    }
+  }
+}
+
+chrome.notifications.onClicked.addListener((id) => {
+  const [kind, val] = id.split('|');
+  if (kind === 'det' && val) chrome.tabs.reload(Number(val)).catch(() => {});
+  if (kind === 'upd') chrome.storage.local.get('updateInfo').then(({ updateInfo }) => updateInfo && chrome.tabs.create({ url: updateInfo.url }));
+  chrome.notifications.clear(id);
+});
+
+/* ======================= تحديثات Sarab (فكرة 12) ======================= */
+const cmpVer = (a, b) => {
+  const pa = String(a).replace(/^v/, '').split('.').map(Number), pb = String(b).replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); }
+  return 0;
+};
+async function checkUpdate(manual) {
+  const current = chrome.runtime.getManifest().version;
+  const info = { current, checked: Date.now(), status: 'ok', latest: current, url: `https://github.com/${UPDATE_REPO}/releases` };
+  try {
+    const res = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-cache' });
+    if (res.status === 404) info.status = 'no-release';
+    else if (!res.ok) throw new Error('HTTP ' + res.status);
+    else {
+      const r = await res.json();
+      info.latest = String(r.tag_name || current).replace(/^v/, '');
+      info.url = r.html_url || info.url;
+      const zip = (r.assets || []).find(a => /\.zip$/i.test(a.name));
+      if (zip) info.zip = zip.browser_download_url;
+      info.notes = String(r.body || '').slice(0, 1500);
+    }
+  } catch (e) { info.status = 'error'; info.error = String(e.message || e).slice(0, 100); }
+  info.available = cmpVer(info.latest, current) > 0;
+  const { updateInfo: prev } = await chrome.storage.local.get('updateInfo');
+  await chrome.storage.local.set({ updateInfo: info });
+  if (info.available) {
+    chrome.action.setBadgeText({ text: '↑' }).catch(() => {});
+    if (!prev || prev.notifiedFor !== info.latest) {
+      const lang = await gbGetLang();
+      chrome.notifications.create('upd|' + info.latest, { type: 'basic', iconUrl: 'icons/128.png', title: gbT(lang, 'updTitle', info.latest), message: gbT(lang, 'updMsg'), priority: 1 });
+      info.notifiedFor = info.latest;
+      await chrome.storage.local.set({ updateInfo: info });
+    }
+  }
+  return info;
+}
+
+/* ======================= التشغيل والمنبّهات ======================= */
+async function init(reason) {
+  await applyAll();
+  try { await chrome.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: true }); } catch (e) {}
+  chrome.action.setBadgeBackgroundColor({ color: '#5b3df0' });
+  chrome.alarms.create('tick', { periodInMinutes: 1 });
+  chrome.alarms.create('lists', { delayInMinutes: 1, periodInMinutes: 360 });
+  chrome.alarms.create('update', { delayInMinutes: 2, periodInMinutes: 720 });
+  if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('dashboard/index.html#welcome') });
+}
+chrome.runtime.onInstalled.addListener((d) => init(d.reason));
+chrome.runtime.onStartup.addListener(() => init('startup'));
+
+chrome.alarms.onAlarm.addListener(async (a) => {
+  if (a.name === 'tick') {
+    const st = await getState();
+    const key = effectiveAllowlist(st).sort().join(',');
+    const { schedKey } = await chrome.storage.session.get('schedKey');
+    if (key !== schedKey) await applyAll();     // بدأ/انتهى وقت في الجدول
+  } else if (a.name === 'lists') {
+    await updateLists(false);
+  } else if (a.name === 'update') {
+    const st = await getState();
+    if (st.settings.updateCheck) await checkUpdate(false);
+  }
+});
+
+/* ======================= النسخ الاحتياطي (فكرة 2) ======================= */
+async function exportData(includeLog) {
+  const keys = ['allowlist', 'custom', 'adaptive', 'settings', 'lists'];
+  if (includeLog) keys.push('log', 'stats');
+  const d = await chrome.storage.local.get(keys);
+  return { app: 'Sarab', version: chrome.runtime.getManifest().version, exported: new Date().toISOString(), data: d };
+}
+async function importData(obj, mode) {
+  if (!obj || obj.app !== 'Sarab' || !obj.data) throw new Error('invalid');
+  const cur = await chrome.storage.local.get(['allowlist', 'custom', 'adaptive', 'settings', 'lists', 'log']);
+  const d = obj.data;
+  let next;
+  if (mode === 'replace') next = d;
+  else {
+    const custom = Object.assign({}, cur.custom || {});
+    for (const [h, sels] of Object.entries(d.custom || {})) custom[h] = [...new Set([...(custom[h] || []), ...sels])];
+    const adaptive = Object.assign({}, cur.adaptive || {});
+    for (const [h, a] of Object.entries(d.adaptive || {})) {
+      const c = adaptive[h];
+      adaptive[h] = c ? { ...c, level: Math.max(c.level, a.level), catches: c.catches + a.catches,
+        learned: [...new Set([...c.learned, ...a.learned])], antiHosts: [...new Set([...c.antiHosts, ...a.antiHosts])],
+        history: [...c.history, ...a.history].sort((x, y) => x.t - y.t) } : a;
+    }
+    const sCur = cur.settings || {}, sNew = d.settings || {};
+    const settings = Object.assign({}, sCur, sNew, {
+      schedules: [...(sCur.schedules || []), ...(sNew.schedules || []).filter(s => !(sCur.schedules || []).some(c => c.id === s.id))],
+      focusSites: [...new Set([...(sCur.focusSites || []), ...(sNew.focusSites || [])])]
+    });
+    next = { allowlist: [...new Set([...(cur.allowlist || []), ...(d.allowlist || [])])], custom, adaptive, settings };
+    if (d.lists) next.lists = d.lists;
+    if (d.log) next.log = [...(cur.log || []), ...d.log].sort((a, b) => b.t - a.t).slice(0, MAX_LOG);
+  }
+  await chrome.storage.local.set(next);
+  await applyAll();
+  await updateLists(false);
+}
+
+/* ======================= الرسائل ======================= */
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  (async () => {
+    if (msg.type === 'detection') { await serial(() => handleDetection(msg, sender)); return reply({ ok: true }); }
+    const st = await getState();
+    const h = norm(msg.host);
+    switch (msg.type) {
+      case 'getSiteConfig': {
+        const a = st.adaptive[h];
+        return reply({ level: a ? a.level : 1, videoAds: st.settings.videoAds, focus: (st.settings.focusSites || []).includes(h) });
+      }
+      case 'getSiteState': {
+        const { log = [], updateInfo } = await chrome.storage.local.get(['log', 'updateInfo']);
+        await loadStats();
+        const mine = log.filter(e => e.site === h);
+        const t = msg.tabId != null ? tabs[msg.tabId] : null;
+        const sched = (st.settings.schedules || []).some(s => scheduleActive(s) && norm(s.site) === h);
+        return reply({
+          enabled: !effectiveAllowlist(st).includes(h), manualOff: st.allowlist.includes(h), scheduled: sched,
+          customCount: (st.custom[h] || []).length, level: st.adaptive[h] ? st.adaptive[h].level : 1,
+          caught: mine.filter(e => e.caught).length, attempts: mine.filter(e => !e.caught).length,
+          tab: t ? { ads: t.ads, trackers: t.trackers, hosts: t.hosts } : null,
+          today: stats.days[today()] || { ads: 0, trackers: 0, popups: 0, cookies: 0, bytes: 0 },
+          focus: (st.settings.focusSites || []).includes(h),
+          update: updateInfo && updateInfo.available ? updateInfo : null
+        });
+      }
+      case 'toggleSite': {
+        st.allowlist = st.allowlist.includes(h) ? st.allowlist.filter(x => x !== h) : [...st.allowlist, h];
+        await chrome.storage.local.set({ allowlist: st.allowlist });
+        await applyAll();
+        return reply({ enabled: !effectiveAllowlist(st).includes(h) });
+      }
+      case 'setLevel': {
+        const a = st.adaptive[h] || { level: 1, catches: 0, learned: [], antiHosts: [], history: [] };
+        a.level = msg.level; a.history.push({ t: Date.now(), level: msg.level, manual: true });
+        st.adaptive[h] = a;
+        await chrome.storage.local.set({ adaptive: st.adaptive });
+        await syncDynamicRules(st);
+        return reply({ level: a.level });
+      }
+      case 'resetSite': {
+        const a = st.adaptive[h];
+        if (a && st.custom[h]) st.custom[h] = st.custom[h].filter(s => !a.learned.includes(s));
+        delete st.adaptive[h];
+        await chrome.storage.local.set({ adaptive: st.adaptive, custom: st.custom });
+        await syncDynamicRules(st);
+        return reply({ ok: true });
+      }
+      case 'clearLog': await chrome.storage.local.set({ log: [] }); return reply({ ok: true });
+      case 'clearStats': stats = { days: {}, sites: {}, domains: {}, since: Date.now() }; await chrome.storage.local.set({ stats }); return reply({ ok: true });
+      case 'saveSettings': {
+        const before = st.settings;
+        const next = Object.assign({}, before, msg.settings);
+        await chrome.storage.local.set({ settings: next });
+        const scriptKeys = ['fingerprint', 'popups', 'cookies', 'trackers', 'schedules'];
+        if (scriptKeys.some(k => JSON.stringify(before[k]) !== JSON.stringify(next[k]))) await applyAll();
+        if (before.trackers !== next.trackers || before.cookies !== next.cookies) await applyLists();
+        return reply({ ok: true });
+      }
+      case 'toggleFocusSite': {
+        const fs = new Set(st.settings.focusSites || []);
+        fs.has(h) ? fs.delete(h) : fs.add(h);
+        await chrome.storage.local.set({ settings: Object.assign(st.settings, { focusSites: [...fs] }) });
+        return reply({ on: fs.has(h) });
+      }
+      case 'addCustom': {
+        const arr = st.custom[h] || [];
+        if (msg.selector && !arr.includes(msg.selector)) arr.push(msg.selector);
+        st.custom[h] = arr;
+        await chrome.storage.local.set({ custom: st.custom });
+        return reply({ ok: true });
+      }
+      case 'clearCustom': delete st.custom[h]; await chrome.storage.local.set({ custom: st.custom }); return reply({ ok: true });
+      case 'applyCustom': {
+        // كل CSS يُحقن بأصل USER: غير مرئي للموقع
+        if (!sender.tab) return reply({ ok: true });
+        const tabHost = norm(new URL(sender.tab.url || 'http://x').hostname);
+        const c = await getCaches();
+        const sels = new Set([...(st.custom[h] || []), ...(st.custom[tabHost] || [])]);
+        // قواعد القوائم الخاصة بهذا الموقع ودوميناته الأعلى
+        let d = h; const excl = new Set();
+        while (d) {
+          for (const s of c.cosmetic.get(d) || []) sels.add(s);
+          for (const s of c.exc.get(d) || []) excl.add(s);
+          const i = d.indexOf('.'); if (i < 0) break; d = d.slice(i + 1);
+        }
+        let list = [...sels].filter(s => !excl.has(s));
+        if (st.settings.cookies && (sender.frameId || 0) === 0) list = list.concat(c.cookieGeneric.filter(s => !excl.has(s)));
+        if (list.length) {
+          const css = list.map(s => s + '{display:none!important}').join('\n');
+          await chrome.scripting.insertCSS({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, css, origin: 'USER' }).catch(() => {});
+        }
+        return reply({ ok: true, count: list.length });
+      }
+      case 'stat': {
+        await loadStats();
+        const site = sender.tab ? norm(new URL(sender.tab.url || 'http://x').hostname) : '';
+        if (['popups', 'cookies'].includes(msg.kind)) bump(msg.kind, 1, msg.kind === 'popups' ? 150000 : 0, site);
+        return reply({ ok: true });
+      }
+      case 'getDashboard': {
+        await loadStats();
+        const d = await chrome.storage.local.get(['log', 'adaptive', 'listSummary', 'updateInfo']);
+        return reply({ settings: st.settings, allowlist: st.allowlist, stats, lists: await getLists(), listSummary: d.listSummary || null,
+          log: d.log || [], adaptive: d.adaptive || {}, updateInfo: d.updateInfo || null, version: chrome.runtime.getManifest().version, repo: UPDATE_REPO });
+      }
+      case 'updateLists': return reply({ lists: await updateLists(true) });
+      case 'setListEnabled': {
+        const lists = await getLists();
+        const l = lists.find(x => x.id === msg.id); if (l) l.enabled = msg.enabled;
+        await chrome.storage.local.set({ lists: lists.map(({ name, url, cat, feature, builtin, ...rest }) => (builtin ? rest : { name, url, cat, ...rest })) });
+        if (msg.enabled && l && !l.lastUpdate) await updateLists(false); else await applyLists();
+        return reply({ lists: await getLists() });
+      }
+      case 'addList': {
+        const lists = await getLists();
+        if (!/^https:\/\//.test(msg.url || '')) return reply({ error: 'url' });
+        const id = 'u_' + Date.now().toString(36);
+        lists.push({ id, name: msg.name || new URL(msg.url).hostname, url: msg.url, cat: 'ads', enabled: true, lastUpdate: 0, error: '', counts: null });
+        await chrome.storage.local.set({ lists: lists.map(({ name, url, cat, feature, builtin, ...rest }) => (builtin ? rest : { name, url, cat, ...rest })) });
+        return reply({ lists: await updateLists(false) });
+      }
+      case 'removeList': {
+        const lists = (await getLists()).filter(l => l.builtin || l.id !== msg.id);
+        await chrome.storage.local.remove('fl_' + msg.id);
+        await chrome.storage.local.set({ lists: lists.map(({ name, url, cat, feature, builtin, ...rest }) => (builtin ? rest : { name, url, cat, ...rest })) });
+        await applyLists();
+        return reply({ lists: await getLists() });
+      }
+      case 'checkUpdate': return reply(await checkUpdate(true));
+      case 'exportData': return reply(await exportData(msg.includeLog));
+      case 'importData': try { await importData(msg.data, msg.mode); return reply({ ok: true }); } catch (e) { return reply({ error: String(e.message || e) }); }
+      default: return reply({});
+    }
+  })();
+  return true;
+});
+
+// للاختبار: تحميل قائمة من نص مباشرة
+self.__sarabImportListText = async (id, text) => {
+  const p = SarabFilters.parseList(text);
+  const lists = await getLists();
+  const l = lists.find(x => x.id === id);
+  if (l) { l.lastUpdate = Date.now(); l.counts = { domains: p.domains.length, rules: p.urlRules.length + p.allowRules.length, cosmetic: Object.keys(p.cosmetic).length }; }
+  await chrome.storage.local.set({ ['fl_' + id]: p, lists: lists.map(({ name, url, cat, feature, builtin, ...rest }) => (builtin ? rest : { name, url, cat, ...rest })) });
+  await applyLists();
+  return (await chrome.storage.local.get('listSummary')).listSummary;
+};

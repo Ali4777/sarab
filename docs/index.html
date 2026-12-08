@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سراب | Sarab — حاجب إعلانات لا تراه المواقع</title>
+<meta name="description" content="Sarab: an ad blocker that fools anti-adblock tools. سراب: حاجب إعلانات يخدع أدوات الكشف.">
+<link rel="icon" href="img/icon.png">
+<meta property="og:title" content="Sarab | سراب — The ad blocker sites can’t see">
+<meta property="og:image" content="img/icon.png">
+<style>
+  :root { --bg: #0e0b22; --bg2: #161236; --card: #1c1840; --ink: #f1edff; --mute: #b3acdd; --accent: #6d4cff; --sun: #ffb35c; --pink: #ff5d8f; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.7 "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; background: var(--bg); color: var(--ink); }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: auto; padding: 0 24px; }
+  nav { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
+  nav img { width: 36px; }
+  nav b { font-size: 20px; }
+  nav .sp { flex: 1; }
+  nav a.l { text-decoration: none; color: var(--mute); font-size: 14px; }
+  nav button { background: rgba(255,255,255,.08); color: var(--ink); border: 1px solid rgba(255,255,255,.15); border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+  .hero { position: relative; padding: 70px 0 90px; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -40% -20% auto; height: 760px; background: radial-gradient(closest-side, rgba(255,150,90,.28), rgba(255,93,143,.12) 45%, transparent 70%); pointer-events: none; }
+  .hero .g { display: grid; grid-template-columns: 1.2fr .8fr; gap: 40px; align-items: center; position: relative; }
+  .hero h1 { font-size: 54px; line-height: 1.15; margin: 0 0 16px; }
+  .hero h1 span { background: linear-gradient(90deg, var(--sun), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { font-size: 19px; color: var(--mute); margin: 0 0 28px; max-width: 560px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-block; text-decoration: none; padding: 13px 22px; border-radius: 12px; font-weight: 700; }
+  .btn.p { background: linear-gradient(90deg, #ff9a4d, #ff5d8f); color: #1a0f2e; box-shadow: 0 10px 30px rgba(255,93,143,.3); }
+  .btn.s { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); }
+  .hero .logo { width: 100%; max-width: 360px; justify-self: center; filter: drop-shadow(0 30px 60px rgba(109,76,255,.45)); animation: float 6s ease-in-out infinite; }
+  @keyframes float { 50% { transform: translateY(-12px); } }
+  section { padding: 70px 0; }
+  section.alt { background: var(--bg2); }
+  h2 { font-size: 34px; margin: 0 0 10px; text-align: center; }
+  .sub { color: var(--mute); text-align: center; margin: 0 auto 40px; max-width: 680px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .step { background: var(--card); border-radius: 18px; padding: 24px; border: 1px solid rgba(255,255,255,.06); }
+  .step i { font-style: normal; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--pink)); font-weight: 800; margin-bottom: 10px; }
+  .step h3 { margin: 0 0 6px; }
+  .step p { margin: 0; color: var(--mute); font-size: 15px; }
+  .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .f { background: var(--card); border-radius: 16px; padding: 20px; border: 1px solid rgba(255,255,255,.06); }
+  .f .e { font-size: 26px; }
+  .f h3 { margin: 6px 0 4px; font-size: 17px; }
+  .f p { margin: 0; color: var(--mute); font-size: 14.5px; }
+  .shots { display: grid; grid-template-columns: .45fr 1fr; gap: 22px; align-items: start; }
+  .shots img { width: 100%; border-radius: 16px; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  ol.inst { max-width: 640px; margin: 0 auto; padding: 0; counter-reset: s; list-style: none; }
+  ol.inst li { counter-increment: s; background: var(--card); border-radius: 14px; padding: 16px 20px 16px 20px; margin-bottom: 10px; display: flex; gap: 14px; align-items: center; }
+  ol.inst li::before { content: counter(s); flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); font-weight: 700; }
+  code { background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 6px; direction: ltr; display: inline-block; }
+  footer { padding: 40px 0; text-align: center; color: var(--mute); font-size: 14px; border-top: 1px solid rgba(255,255,255,.07); }
+  [data-en] { display: none; }
+  html[lang="en"] [data-ar] { display: none; } html[lang="en"] [data-en] { display: revert; }
+  @media (max-width: 860px) { .hero .g, .shots, .steps, .feats { grid-template-columns: 1fr; } .hero h1 { font-size: 40px; } .hero .logo { max-width: 220px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <img src="img/icon.png" alt=""><b><span data-ar>سراب</span><span data-en>Sarab</span></b>
+    <span class="sp"></span>
+    <a class="l" href="#how"><span data-ar>كيف يعمل</span><span data-en>How it works</span></a>
+    <a class="l" href="#features"><span data-ar>المزايا</span><span data-en>Features</span></a>
+    <a class="l" href="#install"><span data-ar>التثبيت</span><span data-en>Install</span></a>
+    <button id="lang">English</button>
+  </nav>
+</div>
+
+<header class="hero">
+  <div class="wrap g">
+    <div>
+      <h1><span data-ar>حاجب إعلانات <span>لا تراه المواقع</span></span><span data-en>The ad blocker <span>sites can’t see</span></span></h1>
+      <p data-ar>سراب يحجب الإعلانات والمتعقّبين، ويخدع أدوات كشف الحاجب: يرى الموقع سرابًا من إعلانات تحمّلت بنجاح، بينما لم يتحمّل شيء فعليًا. وكلما حاول موقع كشفه، يتعلّم ويختفي أكثر.</p>
+      <p data-en>Sarab blocks ads and trackers while fooling anti-adblock tools: the site sees a mirage of ads that loaded fine, while nothing actually did. Every time a site tries to catch it, it learns and hides deeper.</p>
+      <div class="cta">
+        <a class="btn p" href="https://github.com/Ali4777/sarab/releases/latest"><span data-ar>⬇️ تنزيل سراب</span><span data-en>⬇️ Download Sarab</span></a>
+        <a class="btn s" href="https://github.com/Ali4777/sarab"><span data-ar>الكود على GitHub</span><span data-en>Source on GitHub</span></a>
+      </div>
+    </div>
+    <img class="logo" src="img/icon.png" alt="Sarab">
+  </div>
+</header>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <h2><span data-ar>كيف يعمل السراب؟</span><span data-en>How the mirage works</span></h2>
+    <p class="sub"><span data-ar>معظم الحواجب تمنع الإعلان فيلاحظ الموقع الفشل. سراب يجعل الفشل يبدو نجاحًا.</span><span data-en>Most blockers stop the ad, so the site notices the failure. Sarab makes the failure look like success.</span></p>
+    <div class="steps">
+      <div class="step"><i>1</i><h3><span data-ar>بدائل وهمية</span><span data-en>Fake libraries</span></h3><p><span data-ar>بدل سكربت الإعلانات الحقيقي يتحمّل بديل وهمي ينجح ولا يعرض شيئًا، وطلبات الإعلانات ترجع "200" فارغة.</span><span data-en>Instead of the real ad script, a harmless stand-in loads “successfully” and shows nothing; ad requests return an empty 200.</span></p></div>
+      <div class="step"><i>2</i><h3><span data-ar>لا يلمس الطُعم</span><span data-en>Bait untouched</span></h3><p><span data-ar>المواقع تضع عناصر "طُعم" لتختبر الحاجب. سراب يتركها سليمة ويخفي فقط الإعلانات الحقيقية بأسلوب غير مرئي للصفحة.</span><span data-en>Sites plant “bait” elements to test for blockers. Sarab leaves them intact and hides only real ads, invisibly to the page.</span></p></div>
+      <div class="step"><i>3</i><h3><span data-ar>يتعلّم من كل اصطياد</span><span data-en>Learns from every catch</span></h3><p><span data-ar>يحيّد Admiral وAdRecover وغيرهما، ويسجّل كل محاولة كشف، ويرفع مستوى التخفي للموقع تلقائيًا.</span><span data-en>Defuses Admiral, AdRecover and others, logs every detection attempt, and automatically raises the site’s stealth level.</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2><span data-ar>كل ما تحتاجه في إضافة واحدة</span><span data-en>Everything in one extension</span></h2>
+    <p class="sub"><span data-ar>حجب، خصوصية، وراحة يومية — بالعربي والإنجليزي.</span><span data-en>Blocking, privacy and everyday comfort — in Arabic and English.</span></p>
+    <div class="feats">
+      <div class="f"><div class="e">📚</div><h3><span data-ar>قوائم عالمية تتحدّث يوميًا</span><span data-en>Daily-updated global lists</span></h3><p><span data-ar>EasyList وListe AR العربية وEasyPrivacy وقائمة مكافحة الكشف، مع قوائمك الخاصة.</span><span data-en>EasyList, Liste AR, EasyPrivacy and the anti-adblock list, plus your own lists.</span></p></div>
+      <div class="f"><div class="e">🕵️</div><h3><span data-ar>من يتعقّبك؟</span><span data-en>Who tracks you?</span></h3><p><span data-ar>يحجب Google Analytics وFacebook Pixel وHotjar، ويعرض المتعقّبين في كل موقع.</span><span data-en>Blocks Google Analytics, Facebook Pixel, Hotjar and shows every tracker per site.</span></p></div>
+      <div class="f"><div class="e">🧬</div><h3><span data-ar>حماية البصمة</span><span data-en>Fingerprint protection</span></h3><p><span data-ar>ضجيج غير مرئي على Canvas وWebGL والصوت، فكل موقع يرى جهازًا مختلفًا.</span><span data-en>Invisible noise on Canvas, WebGL and audio, so each site sees a different device.</span></p></div>
+      <div class="f"><div class="e">🍪</div><h3><span data-ar>رفض الكوكيز تلقائيًا</span><span data-en>Auto-reject cookies</span></h3><p><span data-ar>يضغط "رفض" عنك في نوافذ الموافقة المعروفة.</span><span data-en>Clicks “Reject” for you on common consent banners.</span></p></div>
+      <div class="f"><div class="e">🚫</div><h3><span data-ar>وداعًا للنوافذ المنبثقة</span><span data-en>No more popups</span></h3><p><span data-ar>يمنع النوافذ بدون نقرة ويغلق تبويبات الإعلانات فورًا.</span><span data-en>Blocks windows opened without a click and closes ad tabs instantly.</span></p></div>
+      <div class="f"><div class="e">🎬</div><h3><span data-ar>إعلانات الفيديو</span><span data-en>Video ads</span></h3><p><span data-ar>يتخطّى إعلانات يوتيوب ومشغّلات الفيديو الأخرى.</span><span data-en>Skips ads on YouTube and other video players.</span></p></div>
+      <div class="f"><div class="e">⚡</div><h3><span data-ar>وضع "أنا مستعجل"</span><span data-en>“I’m in a hurry” mode</span></h3><p><span data-ar>المحتوى الأساسي فقط، بدون أشرطة جانبية ومقترحات.</span><span data-en>Just the main content, no sidebars or “you may also like”.</span></p></div>
+      <div class="f"><div class="e">📊</div><h3><span data-ar>إحصائيات</span><span data-en>Statistics</span></h3><p><span data-ar>كم حجب اليوم وهذا الشهر، وكم بيانات ووقت وفّرت.</span><span data-en>Blocked today and this month, plus data and time saved.</span></p></div>
+      <div class="f"><div class="e">⏰</div><h3><span data-ar>جدولة وتحكّم</span><span data-en>Schedules & control</span></h3><p><span data-ar>أوقف الحماية لموقع في أوقات معيّنة، وانقل إعداداتك بين أجهزتك.</span><span data-en>Pause protection for a site at set times, and move your settings between devices.</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2><span data-ar>الواجهة</span><span data-en>The interface</span></h2>
+    <p class="sub"><span data-ar>نافذة سريعة لكل موقع، ولوحة تحكم كاملة.</span><span data-en>A quick popup for every site, and a full dashboard.</span></p>
+    <div class="shots"><img src="img/popup.png" alt="Popup"><img src="img/dashboard.png" alt="Dashboard"></div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2><span data-ar>التثبيت في دقيقة</span><span data-en>Install in a minute</span></h2>
+    <p class="sub"><span data-ar>يعمل على Brave وChrome وEdge.</span><span data-en>Works on Brave, Chrome and Edge.</span></p>
+    <ol class="inst">
+      <li><span data-ar>نزّل أحدث إصدار وفك الضغط في مجلد ثابت.</span><span data-en>Download the latest release and unzip it to a permanent folder.</span></li>
+      <li><span data-ar>افتح <code>brave://extensions</code> وفعّل "وضع المطوّر".</span><span data-en>Open <code>chrome://extensions</code> and turn on “Developer mode”.</span></li>
+      <li><span data-ar>اضغط Load unpacked واختر المجلد. انتهى! 🎉</span><span data-en>Click “Load unpacked” and choose the folder. Done! 🎉</span></li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <img src="img/icon.png" width="40" alt=""><br>
+  Sarab | سراب — Created By <a href="https://www.linkedin.com/in/ali-almutleeg-4b5b35156/">Ali Almutleeg</a> · MIT License
+</footer>
+<script>
+  const b = document.getElementById('lang');
+  const set = (l) => { document.documentElement.lang = l; document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr'; b.textContent = l === 'ar' ? 'English' : 'العربية'; document.title = l === 'ar' ? 'سراب | Sarab — حاجب إعلانات لا تراه المواقع' : 'Sarab | سراب — The ad blocker sites can’t see'; };
+  b.onclick = () => set(document.documentElement.lang === 'ar' ? 'en' : 'ar');
+  if (!(navigator.language || '').startsWith('ar')) set('en');
+</script>
+</body>
+</html>

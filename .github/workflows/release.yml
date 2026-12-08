@@ -1,0 +1,24 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check manifest version matches tag
+        run: |
+          V=$(node -p "require('./manifest.json').version")
+          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "manifest $V != tag ${GITHUB_REF_NAME}"; exit 1; }
+      - name: Build zip
+        run: |
+          mkdir -p dist/Sarab
+          cp -r manifest.json background.js i18n.js lib content stubs rules popup dashboard icons _locales LICENSE README.md dist/Sarab/
+          cd dist && zip -qr "Sarab-${GITHUB_REF_NAME}.zip" Sarab
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Sarab-${{ github.ref_name }}.zip
+          generate_release_notes: true

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Sarab</title>
+<link rel="icon" href="../icons/32.png">
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><img src="../icons/128.png" alt=""><div><h1 data-i18n="appName"></h1><small data-i18n="appSub"></small></div></div>
+  <nav id="nav">
+    <a href="#overview" data-i18n="navOverview"></a>
+    <a href="#log" data-i18n="navLog"></a>
+    <a href="#lists" data-i18n="navLists"></a>
+    <a href="#privacy" data-i18n="navPrivacy"></a>
+    <a href="#sites" data-i18n="navSites"></a>
+    <a href="#schedule" data-i18n="navSchedule"></a>
+    <a href="#backup" data-i18n="navBackup"></a>
+    <a href="#about" data-i18n="navAbout"></a>
+  </nav>
+  <select id="lang" class="langsel"><option value="ar">العربية</option><option value="en">English</option></select>
+  <div class="credit">Created By <a href="https://www.linkedin.com/in/ali-almutleeg-4b5b35156/" target="_blank">Ali Almutleeg</a></div>
+</aside>
+
+<main>
+  <!-- نظرة عامة -->
+  <section id="s-overview">
+    <div class="welcome" id="welcome" hidden><h2 data-i18n="welcomeTitle"></h2><p data-i18n="welcomeText"></p></div>
+    <div class="periods" id="periods"></div>
+    <div class="panel">
+      <div class="panel-head">
+        <h3 data-i18n="chartTitle"></h3>
+        <div class="legend"><span class="sw" style="background:var(--c-ads)"></span><span data-i18n="chartAds"></span><span class="sw" style="background:var(--c-trk)"></span><span data-i18n="chartTrackers"></span></div>
+        <button class="ghost" id="chartToggle" data-i18n="tableView"></button>
+      </div>
+      <div id="chart" class="chart"></div>
+      <div id="chartTable" hidden></div>
+      <div id="tip" class="tip" hidden></div>
+    </div>
+    <div class="cols">
+      <div class="panel"><h3 data-i18n="topSites"></h3><div id="topSites"></div></div>
+      <div class="panel"><h3 data-i18n="topDomains"></h3><div id="topDomains"></div></div>
+    </div>
+    <button class="danger small" id="clearStats" data-i18n="clearStats"></button>
+  </section>
+
+  <!-- السجل -->
+  <section id="s-log" hidden>
+    <h2 data-i18n="logTitle"></h2>
+    <div class="cards">
+      <div class="card"><span data-i18n="cCaught"></span><b class="bad" id="cCaught">0</b></div>
+      <div class="card"><span data-i18n="cAttempt"></span><b class="warn" id="cAttempt">0</b></div>
+      <div class="card"><span data-i18n="c24"></span><b id="c24">0</b></div>
+      <div class="card"><span data-i18n="cLearned"></span><b class="ok" id="cLearned">0</b></div>
+    </div>
+    <div class="bar">
+      <select id="fKind"><option value="all" data-i18n="fAll"></option><option value="caught" data-i18n="fCaught"></option><option value="attempt" data-i18n="fAttempt"></option></select>
+      <input id="fSite" data-i18n-ph="searchPh">
+      <button class="ghost" id="exportCsv" data-i18n="export"></button>
+      <button class="danger" id="clearLog" data-i18n="clearLog"></button>
+    </div>
+    <table><thead><tr><th data-i18n="thTime"></th><th data-i18n="thSite"></th><th data-i18n="thResult"></th><th data-i18n="thMethod"></th><th data-i18n="thDetail"></th><th data-i18n="thAction"></th></tr></thead><tbody id="rows"></tbody></table>
+    <h3 data-i18n="sitesTitle"></h3>
+    <p class="hint" data-i18n="levelsHint"></p>
+    <table><thead><tr><th data-i18n="thSite"></th><th data-i18n="thCatches"></th><th data-i18n="thLevel"></th><th data-i18n="thLearned"></th><th data-i18n="thAnti"></th><th data-i18n="thLast"></th><th></th></tr></thead><tbody id="adaptive"></tbody></table>
+  </section>
+
+  <!-- القوائم -->
+  <section id="s-lists" hidden>
+    <h2 data-i18n="navLists"></h2>
+    <p class="hint" data-i18n="listsIntro"></p>
+    <div class="bar"><button id="updateLists" data-i18n="updateNow"></button><span id="listSummary" class="hint"></span></div>
+    <table><thead><tr><th></th><th data-i18n="thList"></th><th data-i18n="thType"></th><th data-i18n="thRules"></th><th data-i18n="thUpdated"></th><th data-i18n="thStatus"></th><th></th></tr></thead><tbody id="lists"></tbody></table>
+    <h3 data-i18n="addListTitle"></h3>
+    <div class="bar"><input id="listUrl" data-i18n-ph="addListPh" style="flex:2" dir="ltr"><input id="listName" data-i18n-ph="addListName"><button id="addList" data-i18n="add"></button></div>
+  </section>
+
+  <!-- الخصوصية -->
+  <section id="s-privacy" hidden>
+    <h2 data-i18n="navPrivacy"></h2>
+    <p class="hint" data-i18n="privIntro"></p>
+    <div id="features" class="features"></div>
+  </section>
+
+  <!-- المواقع -->
+  <section id="s-sites" hidden>
+    <h2 data-i18n="navSites"></h2>
+    <div class="cols">
+      <div class="panel"><h3 data-i18n="sitesPaused"></h3><ul class="plain" id="pausedList"></ul></div>
+      <div class="panel"><h3 data-i18n="sitesFocus"></h3><ul class="plain" id="focusList"></ul></div>
+    </div>
+  </section>
+
+  <!-- الجدولة -->
+  <section id="s-schedule" hidden>
+    <h2 data-i18n="navSchedule"></h2>
+    <p class="hint" data-i18n="schedIntro"></p>
+    <div class="panel sched-form">
+      <input id="schSite" data-i18n-ph="schedSite" dir="ltr">
+      <label><span data-i18n="schedFrom"></span> <input type="time" id="schFrom" value="18:00"></label>
+      <label><span data-i18n="schedTo"></span> <input type="time" id="schTo" value="23:00"></label>
+      <div class="days" id="schDays"></div>
+      <button id="schAdd" data-i18n="schedAdd"></button>
+    </div>
+    <ul class="plain" id="schedList"></ul>
+  </section>
+
+  <!-- النسخ الاحتياطي -->
+  <section id="s-backup" hidden>
+    <h2 data-i18n="navBackup"></h2>
+    <p class="hint" data-i18n="backupIntro"></p>
+    <div class="panel">
+      <div class="bar"><button id="exportBk" data-i18n="exportBtn"></button><label class="chk"><input type="checkbox" id="bkLog"> <span data-i18n="includeLog"></span></label></div>
+      <div class="bar">
+        <button class="ghost" id="importBk" data-i18n="importBtn"></button>
+        <select id="bkMode"><option value="merge" data-i18n="modeMerge"></option><option value="replace" data-i18n="modeReplace"></option></select>
+        <input type="file" id="bkFile" accept=".json,application/json" hidden>
+        <span id="bkMsg" class="hint"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- حول -->
+  <section id="s-about" hidden>
+    <div class="about">
+      <img src="../icons/512.png" alt="">
+      <div>
+        <h2 data-i18n="appName"></h2>
+        <p data-i18n="aboutText"></p>
+        <p><span data-i18n="version"></span>: <b id="ver"></b></p>
+        <div class="bar"><button id="checkUpd" data-i18n="checkNow"></button><span id="updMsg" class="hint"></span></div>
+        <p class="hint" id="updHow" hidden data-i18n="howUpdate"></p>
+        <p><a id="repoLink" target="_blank" data-i18n="repo"></a></p>
+        <p class="credit2">Created By <a href="https://www.linkedin.com/in/ali-almutleeg-4b5b35156/" target="_blank">Ali Almutleeg</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="../i18n.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>
