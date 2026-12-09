@@ -88,7 +88,15 @@ const GB_I18N = {
     a_learn: 'تعلّم قاعدة إخفاء: {0}', a_anti: 'تحييد سكربت المكافحة: {0}', a_level: 'رفع مستوى التخفي إلى {0}',
     nTitle: 'تم اصطياد سراب في {0}', nClick: 'اضغط لإعادة تحميل الصفحة بالإعدادات الجديدة.',
     updTitle: 'سراب {0} متوفر', updMsg: 'اضغط لفتح صفحة التحديث.',
-    notify: 'تنبيه فوري عند الاصطياد', autoLearn: 'التعلّم التلقائي'
+    notify: 'تنبيه فوري عند الاصطياد', autoLearn: 'التعلّم التلقائي',
+    // التصيّد وتويتش
+    fPhishing: 'الحماية من مواقع التصيّد والاحتيال', fPhishingD: 'يمنع فتح مواقع التصيّد (صفحات دخول وبنوك مزيّفة) والمواقع التي تنشر برمجيات خبيثة، ويعرض صفحة تحذير. القوائم تتحدّث يوميًا.',
+    fTwitch: 'حجب إعلانات تويتش', fTwitchD: 'يحجب الإعلانات المدموجة داخل بث تويتش: يبدّل لنسخة بلا إعلان من نفس البث، أو يحذف مقاطع الإعلان.',
+    sPhishing: 'مواقع تصيّد مُنعت', catPhishing: 'تصيّد وبرمجيات خبيثة', listsPhish: '• {0} موقع خطير محجوب',
+    bTitle: 'تحذير: موقع خطير', bText: 'منع سراب فتح هذه الصفحة لأنها مدرجة في قوائم مواقع التصيّد أو البرمجيات الخبيثة.',
+    bWhy1: 'قد تحاول سرقة كلمات المرور أو بيانات البطاقة والحساب البنكي.', bWhy2: 'قد تقلّد موقعًا معروفًا (بنك، بريد، متجر، شركة توصيل).', bWhy3: 'لا تُدخل أي بيانات فيها حتى لو بدت مألوفة.',
+    bBack: '⬅️ الرجوع للأمان', bProceed: 'أعرف المخاطر — المتابعة على مسؤوليتي', bConfirm: 'هل أنت متأكد من فتح {0}؟ سيُسمح به حتى إغلاق المتصفح.',
+    bUnknown: '(رابط غير معروف)', bBy: 'حماية سراب من التصيّد'
   },
   en: {
     appName: 'Sarab', appSub: 'The ad blocker sites can’t see',
@@ -167,7 +175,14 @@ const GB_I18N = {
     a_learn: 'Learned hide rule: {0}', a_anti: 'Neutralized anti-adblock script: {0}', a_level: 'Raised stealth level to {0}',
     nTitle: 'Sarab was detected on {0}', nClick: 'Click to reload the page with the new settings.',
     updTitle: 'Sarab {0} is available', updMsg: 'Click to open the update page.',
-    notify: 'Instant alert when detected', autoLearn: 'Auto-learning'
+    notify: 'Instant alert when detected', autoLearn: 'Auto-learning',
+    fPhishing: 'Phishing & scam protection', fPhishingD: 'Stops phishing sites (fake login and bank pages) and malware-spreading sites from opening, and shows a warning page. Lists update daily.',
+    fTwitch: 'Block Twitch ads', fTwitchD: 'Blocks ads stitched into the Twitch stream: switches to an ad-free copy of the same stream, or removes the ad segments.',
+    sPhishing: 'Phishing sites stopped', catPhishing: 'Phishing & malware', listsPhish: '• {0} dangerous sites blocked',
+    bTitle: 'Warning: dangerous site', bText: 'Sarab stopped this page because it is listed as a phishing or malware site.',
+    bWhy1: 'It may try to steal passwords, card details or bank logins.', bWhy2: 'It may imitate a well-known site (bank, email, store, delivery company).', bWhy3: 'Don’t enter any information there, even if it looks familiar.',
+    bBack: '⬅️ Back to safety', bProceed: 'I understand the risk — continue anyway', bConfirm: 'Are you sure you want to open {0}? It will be allowed until you close the browser.',
+    bUnknown: '(unknown address)', bBy: 'Sarab phishing protection'
   }
 };
 

@@ -16,7 +16,7 @@ jobs:
       - name: Build zip
         run: |
           mkdir -p dist/Sarab
-          cp -r manifest.json background.js i18n.js lib content stubs rules popup dashboard icons _locales LICENSE README.md dist/Sarab/
+          cp -r manifest.json background.js i18n.js lib content stubs rules popup dashboard blocked icons _locales LICENSE README.md dist/Sarab/
           cd dist && zip -qr "Sarab-${GITHUB_REF_NAME}.zip" Sarab
       - uses: softprops/action-gh-release@v2
         with:

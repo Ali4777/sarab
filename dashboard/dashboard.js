@@ -41,7 +41,7 @@ const fmtTime = (sec) => {
 };
 const estSeconds = (d) => d.bytes / 2.5e6 + ((d.ads || 0) + (d.trackers || 0)) * 0.015 + (d.popups || 0) * 3 + (d.cookies || 0) * 2;
 const dayKey = (dt) => dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
-const sumDays = (keys) => keys.reduce((a, k) => { const d = D.stats.days[k]; if (d) for (const f of ['ads', 'trackers', 'popups', 'cookies', 'bytes']) a[f] += d[f] || 0; return a; }, { ads: 0, trackers: 0, popups: 0, cookies: 0, bytes: 0 });
+const sumDays = (keys) => keys.reduce((a, k) => { const d = D.stats.days[k]; if (d) for (const f of ['ads', 'trackers', 'popups', 'cookies', 'phishing', 'bytes']) a[f] += d[f] || 0; return a; }, { ads: 0, trackers: 0, popups: 0, cookies: 0, phishing: 0, bytes: 0 });
 
 /* ---------------- نظرة عامة (فكرة 8) ---------------- */
 function renderOverview() {
@@ -53,7 +53,7 @@ function renderOverview() {
     <div class="period"><h4>${T(label)}</h4>
       <div class="hero">${N(s.ads + s.trackers)}<small>${T('sAds')} + ${T('sTrackers')}</small></div>
       <dl><dt>${T('sAds')}</dt><dd>${N(s.ads)}</dd><dt>${T('sTrackers')}</dt><dd>${N(s.trackers)}</dd>
-      <dt>${T('sPopups')}</dt><dd>${N(s.popups)}</dd><dt>${T('sCookies')}</dt><dd>${N(s.cookies)}</dd>
+      <dt>${T('sPopups')}</dt><dd>${N(s.popups)}</dd><dt>${T('sCookies')}</dt><dd>${N(s.cookies)}</dd><dt>${T('sPhishing')}</dt><dd>${N(s.phishing)}</dd>
       <dt>${T('sData')}</dt><dd>${fmtBytes(s.bytes)}</dd><dt>${T('sTime')}</dt><dd>${fmtTime(estSeconds(s))}</dd></dl>
     </div>`).join('');
 
@@ -188,8 +188,8 @@ document.addEventListener('click', async (e) => {
 /* ---------------- القوائم (فكرة 1) ---------------- */
 function renderLists() {
   const s = D.listSummary;
-  $('listSummary').textContent = s ? T('listsSummary', N(s.rules), N(s.domains)) + (s.truncated ? ' ' + T('listsTrunc') : '') : '';
-  const cat = { ads: 'catAds', trackers: 'catTrackers', anti: 'catAnti', cookie: 'catCookie' };
+  $('listSummary').textContent = s ? T('listsSummary', N(s.rules), N(s.domains)) + (s.phish ? ' ' + T('listsPhish', N(s.phish)) : '') + (s.truncated ? ' ' + T('listsTrunc') : '') : '';
+  const cat = { ads: 'catAds', trackers: 'catTrackers', anti: 'catAnti', cookie: 'catCookie', phishing: 'catPhishing' };
   $('lists').innerHTML = D.lists.map(l => {
     const featOff = l.feature && !D.settings[l.feature];
     const c = l.counts;
@@ -226,7 +226,7 @@ $('addList').onclick = async () => {
 };
 
 /* ---------------- الخصوصية والمزايا ---------------- */
-const FEATURES = [['trackers', 'fTrackers'], ['fingerprint', 'fFingerprint'], ['cookies', 'fCookies'], ['popups', 'fPopups'],
+const FEATURES = [['phishing', 'fPhishing'], ['twitch', 'fTwitch'], ['trackers', 'fTrackers'], ['fingerprint', 'fFingerprint'], ['cookies', 'fCookies'], ['popups', 'fPopups'],
   ['videoAds', 'fVideo'], ['notify', 'fNotify'], ['autoLearn', 'fLearn'], ['updateCheck', 'fUpdate']];
 function renderFeatures() {
   $('features').innerHTML = FEATURES.map(([k, l]) => `

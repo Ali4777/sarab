@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>⚠️ Sarab</title>
+<link rel="icon" href="../icons/32.png">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.7 "Segoe UI", Tahoma, sans-serif; color: #fff;
+    background: radial-gradient(1200px 600px at 50% -10%, #8a1f3a 0%, #3a0f2a 45%, #120a1e 100%); }
+  .card { width: min(640px, 92vw); background: rgba(20, 10, 30, .72); border: 1px solid rgba(255,120,140,.35); border-radius: 22px; padding: 34px 36px; box-shadow: 0 30px 80px rgba(0,0,0,.5); text-align: center; }
+  .shield { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 22px; display: grid; place-items: center; font-size: 44px;
+    background: linear-gradient(135deg, #ff5d6c, #ff9a4d); box-shadow: 0 10px 40px rgba(255,93,108,.45); }
+  h1 { margin: 0 0 8px; font-size: 27px; }
+  p { margin: 0 0 14px; color: #f3d9e1; }
+  .site { direction: ltr; display: inline-block; max-width: 100%; word-break: break-all; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 10px; padding: 8px 14px; margin: 4px 0 18px; font-family: Consolas, monospace; font-size: 14px; color: #ffd0d8; }
+  .why { text-align: start; background: rgba(255,255,255,.05); border-radius: 12px; padding: 12px 16px; font-size: 14px; color: #e9cfe0; margin-bottom: 22px; }
+  .why li { margin: 4px 0; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 12px 26px; cursor: pointer; }
+  .back { background: #fff; color: #5a1030; font-weight: 700; box-shadow: 0 8px 24px rgba(255,255,255,.15); }
+  .proceed { background: none; color: #f0b8c8; text-decoration: underline; font-size: 13px; margin-top: 14px; display: block; margin-inline: auto; }
+  .brand { margin-top: 22px; font-size: 12px; color: #cbb3c8; display: flex; gap: 8px; align-items: center; justify-content: center; }
+  .brand img { width: 18px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="shield">🛡️</div>
+    <h1 data-i18n="bTitle"></h1>
+    <p data-i18n="bText"></p>
+    <div class="site" id="site">—</div>
+    <ul class="why"><li data-i18n="bWhy1"></li><li data-i18n="bWhy2"></li><li data-i18n="bWhy3"></li></ul>
+    <button class="back" id="back" data-i18n="bBack"></button>
+    <button class="proceed" id="proceed" data-i18n="bProceed"></button>
+    <div class="brand"><img src="../icons/32.png" alt=""><span data-i18n="bBy"></span></div>
+  </div>
+  <script src="../i18n.js"></script>
+  <script src="blocked.js"></script>
+</body>
+</html>

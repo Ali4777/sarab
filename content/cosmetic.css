@@ -32,6 +32,18 @@ ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer),
 .ytp-ad-overlay-container,
 .ytp-ad-message-container,
 .ytd-merch-shelf-renderer,
-ytd-merch-shelf-renderer {
+ytd-merch-shelf-renderer,
+
+/* تويتش */
+[data-a-target="video-ad-label"],
+[data-a-target="video-ad-countdown"],
+[data-test-selector="sad-overlay"],
+[data-a-target="outstream-ax-overlay"],
+[data-test-selector="ad-banner-default-id"],
+.stream-display-ad,
+.stream-display-ad__wrapper,
+.stream-display-ad__container,
+div[data-a-target="sda-panel"],
+.video-player__overlay [data-a-target="ax-overlay"] {
   display: none !important;
 }
