@@ -155,6 +155,10 @@ async function loadBuiltinDomains() {
   try {
     const rules = await (await fetch(chrome.runtime.getURL('rules/ads.json'))).json();
     builtinAdDomains = (rules.find(r => r.id === 10) || { condition: { requestDomains: [] } }).condition.requestDomains;
+    const tr = await (await fetch(chrome.runtime.getURL('rules/trackers.json'))).json();
+    for (const d of (tr.find(r => r.id === 1) || { condition: { requestDomains: [] } }).condition.requestDomains) {
+      if (!BUILTIN_TRACKERS.includes(d)) BUILTIN_TRACKERS.push(d);
+    }
   } catch (e) {}
 }
 
