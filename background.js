@@ -10,6 +10,13 @@ const ALLOW_RULE_ID = 1000;   // إيقاف الحماية (يدوي + الجد�
 const STEALTH_RULE_ID = 1001; // المستوى 3
 const ANTI_RULE_ID = 1002;    // سكربتات مكافحة متعلَّمة
 const PHISH_ALLOW_ID = 1003;  // "المتابعة على مسؤوليتي" لموقع تصيّد (لهذه الجلسة فقط)
+const TEST_BLOCK_ID = 1004;   // مواقع اختبار الحاجبات: حجب حقيقي بدون تمويه
+const MALWARE_TEST_ID = 1005; // دومينات اختبار البرمجيات الخبيثة المعروفة
+/* مواقع اختبار الحاجبات: هدفها قياس الحجب لا منعك، فنوقف التمويه عليها حتى ترى النتيجة الحقيقية.
+   (مواقع كشف الحاجب مثل blockadblock تبقى بالتمويه الكامل) */
+const TEST_SITES = ['windscribe.com', 'adblock-tester.com', 'd3ward.github.io', 'canyoublockit.com', 'addtester.pages.dev',
+  'blockyoutest.com', 'testpages.adblockplus.org', 'coveryourtracks.eff.org', 'toolz.d3ward.com', 'adblock.turtlecute.org'];
+const MALWARE_TEST_HOSTS = ['malware.wicar.org', 'wicar.org'];
 const LIST_RULE_START = 10000;
 const MAX_LOG = 1000;
 const UPDATE_REPO = 'Ali4777/sarab';
@@ -91,7 +98,17 @@ async function syncDynamicRules(st) {
     id: PHISH_ALLOW_ID, priority: 200, action: { type: 'allow' },
     condition: { requestDomains: phishAllow, resourceTypes: ['main_frame', 'sub_frame', 'script', 'xmlhttprequest', 'image', 'media', 'object', 'other', 'stylesheet', 'font', 'ping', 'websocket'] }
   });
-  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [ALLOW_RULE_ID, STEALTH_RULE_ID, ANTI_RULE_ID, PHISH_ALLOW_ID], addRules: add });
+  await loadBuiltinDomains();
+  const realBlock = [...new Set([...builtinAdDomains, ...BUILTIN_TRACKERS.filter(d => !['facebook.com', 'googletagmanager.com'].includes(d))])];
+  if (realBlock.length) add.push({
+    id: TEST_BLOCK_ID, priority: 7, action: { type: 'block' },
+    condition: { requestDomains: realBlock, initiatorDomains: TEST_SITES, resourceTypes: ['script', 'image', 'sub_frame', 'xmlhttprequest', 'ping', 'other', 'media'] }
+  });
+  if (st.settings.phishing) {
+    add.push({ id: MALWARE_TEST_ID, priority: 150, action: { type: 'block' },
+      condition: { requestDomains: MALWARE_TEST_HOSTS, resourceTypes: ['main_frame', 'sub_frame', 'script', 'xmlhttprequest', 'image', 'media', 'object', 'other'] } });
+  }
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [ALLOW_RULE_ID, STEALTH_RULE_ID, ANTI_RULE_ID, PHISH_ALLOW_ID, TEST_BLOCK_ID, MALWARE_TEST_ID], addRules: add });
   try {
     await chrome.declarativeNetRequest.updateEnabledRulesets(st.settings.trackers ? { enableRulesetIds: ['trackers'] } : { disableRulesetIds: ['trackers'] });
   } catch (e) {}
@@ -102,8 +119,9 @@ async function registerScripts(st) {
   try { await chrome.scripting.unregisterContentScripts(); } catch (e) {}
   const base = { matches: ['<all_urls>'], allFrames: true, runAt: 'document_start', persistAcrossSessions: true };
   if (allow.length) base.excludeMatches = allow.flatMap(d => [`*://${d}/*`, `*://*.${d}/*`]);
+  const testEx = TEST_SITES.flatMap(d => [`*://${d}/*`, `*://*.${d}/*`]);
   const scripts = [
-    { id: 'sarab-stealth', js: ['content/stealth.js'], world: 'MAIN', ...base },
+    { id: 'sarab-stealth', js: ['content/stealth.js'], world: 'MAIN', ...base, excludeMatches: [...(base.excludeMatches || []), ...testEx] },
     { id: 'sarab-cleaner', js: ['content/cleaner.js'], css: ['content/cosmetic.css'], ...base }
   ];
   if (st.settings.fingerprint) scripts.push({ id: 'sarab-fp', js: ['content/fp.js'], world: 'MAIN', ...base });
@@ -178,7 +196,7 @@ async function applyLists() {
   const st = await getState();
   const lists = await getLists();
   const comp = await enabledCompiled(st, lists);
-  const built = SarabFilters.buildRules(comp.map(c => Object.assign({}, c.data, { cat: c.cat })), { startId: LIST_RULE_START, maxRules: 25000 });
+  const built = SarabFilters.buildRules(comp.map(c => Object.assign({}, c.data, { cat: c.cat })), { startId: LIST_RULE_START, maxRules: 25000, testSites: TEST_SITES });
   const existing = (await chrome.declarativeNetRequest.getDynamicRules()).filter(r => r.id >= LIST_RULE_START).map(r => r.id);
   let rules = built.rules;
   // إذا رفض Chrome قاعدة واحدة نحذفها ونعيد المحاولة (بدل أن تفشل القائمة كلها)
