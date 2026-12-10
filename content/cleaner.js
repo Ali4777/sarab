@@ -92,22 +92,32 @@
   // نوحّد الكتابة العربية (إأآ→ا، ى→ي، ة→ه) ونزيل التشكيل والتطويل قبل المطابقة
   const nz = (t) => String(t || '').toLowerCase()
     .replace(/[ً-ْـ]/g, '').replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
-  const WALL_TEXT = new RegExp([
-    'ad ?-?block', 'ads? ?-?blocker', 'adblocker', 'ublock', 'adguard',
-    'disable (your )?(ad|content) ?block', 'whitelist (this|our) site', 'allow ?list', 'allow ads',
-    'turn off .{0,25}block', 'support us by (disabling|allowing)',
+  // رسالة كشف حقيقية = ذكر حاجب الإعلانات + طلب صريح منك (أوقف/عطّل/اسمح/ادعمنا…).
+  // مجرد ذكر "Ad Blocker" (مثل عنوان "Ad Blocker Test") لا يكفي.
+  const BLOCKER_RE = new RegExp([
+    'ad ?-?block', 'ads? ?-?blocker', 'adblocker', 'ublock', 'adguard', 'content ?blocker', 'blocking (software|extension)',
     'ادبلوك', 'اد بلوك', 'ادبلك',
-    '(حاجب|حاجبات|مانع|مانعات|حجب|حظر|منع|مزيل|ايقاف|اوقف|عطل|تعطيل|برنامج حجب|برامج حجب|اضافه حجب|اداه حجب|اداه حظر)\\s*(ال)?اعلان',
-    '(اسمح|السماح|تسمح)\\s*(لنا)?\\s*(ب|بعرض)?\\s*(ال)?اعلان', 'القائمه البيضاء'
+    '(حاجب|حاجبات|مانع|مانعات|حجب|حظر|منع|مزيل|برنامج حجب|برامج حجب|اضافه حجب|اداه حجب|اداه حظر)\\s*(ال)?اعلان'
   ].join('|'), 'i');
-  const isWallText = (t) => WALL_TEXT.test(nz(t));
+  const ASK_RE = new RegExp([
+    'disabl', 'turn(ing)? (it )?off', 'deactivat', 'pause', 'whitelist', 'white-list', 'allow ?list', 'allow(ing)? ads', 'unblock',
+    'support us', 'please', 'we (have )?detected', "we've detected", 'looks like you', 'it seems', 'you are using', "you're using",
+    'continue (reading|to)', 'to (access|view|read|watch|continue)',
+    'اوقف', 'ايقاف', 'عطل', 'تعطيل', 'اسمح', 'السماح', 'تسمح', 'القائمه البيضاء', 'ادعم', 'دعمنا', 'يرجي', 'الرجاء', 'من فضلك',
+    'نلاحظ', 'لاحظنا', 'يبدو', 'اكتشفنا', 'تستخدم', 'للمتابعه', 'لمتابعه'
+  ].join('|'), 'i');
+  const isWallText = (t) => { const n = nz(t); return BLOCKER_RE.test(n) && ASK_RE.test(n); };
+  // مواقع اختبار الحاجبات: تذكر "Ad Blocker" في كل مكان، ولا تحاول منعك
+  const TEST_HOSTS = ['windscribe.com', 'adblock-tester.com', 'd3ward.github.io', 'canyoublockit.com', 'addtester.pages.dev',
+    'blockyoutest.com', 'testpages.adblockplus.org', 'coveryourtracks.eff.org', 'toolz.d3ward.com', 'adblock.turtlecute.org'];
+  const onTestSite = TEST_HOSTS.some(d => host === d || host.endsWith('.' + d));
   let wallRemovedAt = 0;
 
   const coversScreen = (r, ratio) =>
     r.width * r.height >= window.innerWidth * window.innerHeight * ratio;
 
   const killWalls = () => {
-    if (!document.body) return;
+    if (!document.body || onTestSite) return;
     let found = false;
     for (const el of document.body.querySelectorAll('div, section, aside, dialog, [role="dialog"]')) {
       if (hidden.has(el)) continue;
@@ -153,7 +163,7 @@
       if (n.nodeType !== 1 || !n.isConnected || hidden.has(n)) continue;
       if (n.tagName === 'SCRIPT' || n.tagName === 'IFRAME') { checkAntiScript(n); continue; }
       for (const sc of n.querySelectorAll('script[src], iframe[src]')) checkAntiScript(sc);
-      if (!isTop) continue;
+      if (!isTop || onTestSite) continue;
       const txt = (n.innerText || '').trim();
       if (txt.length < 15 || txt.length > 400 || !isWallText(txt)) continue;
       if (n.offsetHeight === 0) continue;
@@ -166,7 +176,7 @@
   let lastScan = 0;
   const reported = new WeakSet();
   const scanNotices = (force) => {
-    if (!isTop || !document.body) return;
+    if (!isTop || !document.body || onTestSite) return;
     const now = Date.now();
     if (!force && now - lastScan < 2000) return;
     lastScan = now;

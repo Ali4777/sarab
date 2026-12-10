@@ -501,6 +501,7 @@ async function handleDetection(msg, sender) {
   const host = norm(msg.host);
   const tabHost = sender.tab ? norm(new URL(sender.tab.url || 'http://x').hostname) : host;
   const site = tabHost || host;
+  if (TEST_SITES.some(d => site === d || site.endsWith('.' + d))) return;   // مواقع الاختبار ليست "اصطيادًا"
   const st = await getState();
   const { log = [] } = await chrome.storage.local.get('log');
   const now = Date.now();
@@ -604,7 +605,20 @@ async function checkUpdate(manual) {
 }
 
 /* ======================= التشغيل والمنبّهات ======================= */
+/* تنظيف: حذف أي "تعلّم" خاطئ سابق على مواقع اختبار الحاجبات (v2.2.1) */
+async function purgeTestSiteLearning() {
+  const st = await getState();
+  const isTest = (h) => TEST_SITES.some(d => h === d || h.endsWith('.' + d));
+  let changed = false;
+  for (const h of Object.keys(st.adaptive)) if (isTest(h)) { delete st.adaptive[h]; changed = true; }
+  for (const h of Object.keys(st.custom)) if (isTest(h)) { delete st.custom[h]; changed = true; }
+  const { log = [] } = await chrome.storage.local.get('log');
+  const clean = log.filter(e => !isTest(e.site));
+  if (clean.length !== log.length) changed = true;
+  if (changed) await chrome.storage.local.set({ adaptive: st.adaptive, custom: st.custom, log: clean });
+}
 async function init(reason) {
+  await purgeTestSiteLearning();
   await applyAll();
   try { await chrome.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: true }); } catch (e) {}
   chrome.action.setBadgeBackgroundColor({ color: '#5b3df0' });
