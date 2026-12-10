@@ -13,12 +13,11 @@ jobs:
         run: |
           V=$(node -p "require('./manifest.json').version")
           [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "manifest $V != tag ${GITHUB_REF_NAME}"; exit 1; }
-      - name: Build zip
-        run: |
-          mkdir -p dist/Sarab
-          cp -r manifest.json background.js i18n.js lib content stubs rules popup dashboard blocked icons _locales LICENSE README.md dist/Sarab/
-          cd dist && zip -qr "Sarab-${GITHUB_REF_NAME}.zip" Sarab
+      - name: Build packages
+        run: bash tools/build.sh
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/Sarab-${{ github.ref_name }}.zip
+          files: |
+            dist/Sarab-${{ github.ref_name }}.zip
+            dist/Sarab-${{ github.ref_name }}-chrome-web-store.zip
           generate_release_notes: true

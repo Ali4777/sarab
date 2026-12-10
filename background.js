@@ -4,7 +4,7 @@
    - سجل الاكتشافات + التعلّم التلقائي
    - الإحصائيات، تتبّع المتعقّبين لكل تبويب، إغلاق النوافذ الدعائية
    - تحديث القوائم يوميًا، فحص تحديثات Sarab من GitHub، النسخ الاحتياطي */
-importScripts('i18n.js', 'lib/filters.js');
+importScripts('i18n.js', 'lib/filters.js', 'lib/scriptlets.js');
 
 const ALLOW_RULE_ID = 1000;   // إيقاف الحماية (يدوي + الجدول)
 const STEALTH_RULE_ID = 1001; // المستوى 3
@@ -17,10 +17,31 @@ const MALWARE_TEST_ID = 1005; // دومينات اختبار البرمجيات 
 const TEST_SITES = ['windscribe.com', 'adblock-tester.com', 'd3ward.github.io', 'canyoublockit.com', 'addtester.pages.dev',
   'blockyoutest.com', 'testpages.adblockplus.org', 'coveryourtracks.eff.org', 'toolz.d3ward.com', 'adblock.turtlecute.org'];
 const MALWARE_TEST_HOSTS = ['malware.wicar.org', 'wicar.org'];
+const CLEAN_RULE_ID = 1006;   // تنظيف الروابط من أكواد التتبّع
+/* أكواد التتبّع في الروابط. القائمة نفسها تُستخدم في الشرط والحذف، فلا يحدث تحويل متكرر */
+const TRACK_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'utm_name', 'utm_cid',
+  'utm_reader', 'utm_referrer', 'utm_social', 'utm_social-type', 'utm_brand', 'utm_place', 'utm_pubreferrer', 'utm_swu', 'utm_viz_id',
+  'fbclid', 'gclid', 'gclsrc', 'dclid', 'gbraid', 'wbraid', 'msclkid', 'mc_cid', 'mc_eid', 'yclid', '_hsenc', '_hsmi', '__hssc',
+  '__hstc', '__hsfp', 'hsCtaTracking', 'igshid', 'igsh', 'twclid', 'ttclid', 'li_fat_id', 'mkt_tok', 'oly_anon_id', 'oly_enc_id',
+  'vero_id', 'vero_conv', 'rb_clickid', 'wickedid', '_openstat', 'srsltid', '_gl', 'epik', 'ScCid', 'irclickid', 'sc_channel'];
+const reEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Chrome يحدّ كل Regex بـ2KB بعد الترجمة، فنقسم الأكواد على عدة قواعد صغيرة (كل قاعدة تحذف القائمة كاملة)
+const TRACK_REGEXES = [];
+for (let i = 0; i < TRACK_PARAMS.length; i += 6) TRACK_REGEXES.push('[?&](' + TRACK_PARAMS.slice(i, i + 6).map(reEsc).join('|') + ')=');
+/* إزعاجات ثابتة: شرائط "افتح في التطبيق" ونوافذ الدردشة العائمة */
+const APP_BANNER_CSS = ['.smartbanner', '#smartbanner', '.smart-banner', '#smart-banner', '.branch-banner', '#branch-banner-iframe',
+  '.adjust-smart-banner__wrapper', '.mobile-app-banner', '#mobile-app-banner', '.app-download-banner', '.open-in-app-banner',
+  '[data-testid="app-download-banner"]', '.smartappbanner', '#smartAppBanner'];
+const CHAT_CSS = ['#intercom-container', '.intercom-lightweight-app', '.intercom-launcher', '#hubspot-messages-iframe-container',
+  '#drift-widget', '#drift-frame-controller', '#drift-frame-chat', '.crisp-client', '#tidio-chat', '#tidio-chat-iframe',
+  '.zsiq_floatmain', '#zsiq_float', '#chat-widget-container', '#freshworks-container', '#fc_frame', '#launcher[title*="chat" i]',
+  'iframe#launcher', 'iframe[title*="chat widget" i]', '#tawkchat-container', '.tawk-min-container', '#olark-wrapper',
+  '#cx_chat_bubble', '.fb_dialog.fb_dialog_advanced', '.fb-customerchat', '#gorgias-chat-container', '#chatra', '.woot-widget-holder', '.woot--bubble-holder'];
 const LIST_RULE_START = 10000;
 const MAX_LOG = 1000;
 const UPDATE_REPO = 'Ali4777/sarab';
 const EXT_ORIGIN = chrome.runtime.getURL('');
+const FROM_STORE = 'update_url' in chrome.runtime.getManifest();   // مثبّت من متجر كروم → التحديث تلقائي
 const norm = (h) => (h || '').toLowerCase().replace(/^www\./, '');
 const CAUGHT = new Set(['wall_removed', 'notice', 'manual']);
 
@@ -28,15 +49,20 @@ const LIST_CATALOG = [
   { id: 'easylist', name: 'EasyList', url: 'https://easylist.to/easylist/easylist.txt', cat: 'ads', on: true },
   { id: 'liste_ar', name: 'Liste AR', url: 'https://easylist-downloads.adblockplus.org/Liste_AR.txt', cat: 'ads', on: true },
   { id: 'antiadblock', name: 'Adblock Warning Removal List', url: 'https://easylist-downloads.adblockplus.org/antiadblockfilters.txt', cat: 'anti', on: true },
+  { id: 'sarab', name: 'Sarab Community (قائمة تخفّي سراب)', url: 'https://raw.githubusercontent.com/Ali4777/sarab/main/filters/sarab.txt', cat: 'anti', on: true },
+  { id: 'ubo_filters', name: 'uBlock filters', url: 'https://ublockorigin.github.io/uAssets/filters/filters.txt', cat: 'anti', on: true },
+  { id: 'ubo_quick', name: 'uBlock filters – Quick fixes', url: 'https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt', cat: 'anti', on: true },
   { id: 'easyprivacy', name: 'EasyPrivacy', url: 'https://easylist.to/easylist/easyprivacy.txt', cat: 'trackers', on: true, feature: 'trackers' },
   { id: 'cookies', name: 'EasyList Cookie List', url: 'https://secure.fanboy.co.nz/fanboy-cookiemonster.txt', cat: 'cookie', on: true, feature: 'cookies' },
+  { id: 'annoyances', name: "Fanboy's Annoyance List", url: 'https://secure.fanboy.co.nz/fanboy-annoyance.txt', cat: 'annoy', on: true, feature: 'annoyances' },
   { id: 'phishing', name: 'Phishing URL Blocklist', url: 'https://malware-filter.gitlab.io/malware-filter/phishing-filter.txt', cat: 'phishing', on: true, feature: 'phishing' },
   { id: 'urlhaus', name: 'Malicious URL Blocklist (URLhaus)', url: 'https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-online.txt', cat: 'phishing', on: true, feature: 'phishing' }
 ];
 
 const DEFAULT_SETTINGS = {
   notify: true, autoLearn: true, trackers: true, fingerprint: true, cookies: true, popups: true,
-  videoAds: true, updateCheck: true, phishing: true, twitch: true, schedules: [], focusSites: []
+  videoAds: true, updateCheck: true, phishing: true, twitch: true, cleanUrls: true, annoyances: true, hideChat: false,
+  schedules: [], focusSites: []
 };
 
 /* ======================= الحالة ======================= */
@@ -108,7 +134,23 @@ async function syncDynamicRules(st) {
     add.push({ id: MALWARE_TEST_ID, priority: 150, action: { type: 'block' },
       condition: { requestDomains: MALWARE_TEST_HOSTS, resourceTypes: ['main_frame', 'sub_frame', 'script', 'xmlhttprequest', 'image', 'media', 'object', 'other'] } });
   }
-  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [ALLOW_RULE_ID, STEALTH_RULE_ID, ANTI_RULE_ID, PHISH_ALLOW_ID, TEST_BLOCK_ID, MALWARE_TEST_ID], addRules: add });
+  if (st.settings.cleanUrls) TRACK_REGEXES.forEach((re, i) => add.push({
+    id: CLEAN_RULE_ID + i, priority: 1,
+    action: { type: 'redirect', redirect: { transform: { queryTransform: { removeParams: TRACK_PARAMS } } } },
+    condition: { regexFilter: re, resourceTypes: ['main_frame', 'sub_frame'], isUrlFilterCaseSensitive: true }
+  }));
+  // نحذف كل قواعد النظام (1000–9999) ونضيف الجديدة. إذا رفض Chrome قاعدة نحذفها وحدها ونكمل بالباقي
+  const old = (await chrome.declarativeNetRequest.getDynamicRules()).filter(r => r.id >= 1000 && r.id < LIST_RULE_START).map(r => r.id);
+  let rules = add;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try { await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old, addRules: rules }); break; }
+    catch (e) {
+      const m = String(e.message || e).match(/id (\d+)/i);
+      console.warn('Sarab system rule rejected', String(e.message || e));
+      if (!m) break;
+      rules = rules.filter(r => r.id !== Number(m[1]));
+    }
+  }
   try {
     await chrome.declarativeNetRequest.updateEnabledRulesets(st.settings.trackers ? { enableRulesetIds: ['trackers'] } : { disableRulesetIds: ['trackers'] });
   } catch (e) {}
@@ -127,17 +169,22 @@ async function registerScripts(st) {
   if (st.settings.fingerprint) scripts.push({ id: 'sarab-fp', js: ['content/fp.js'], world: 'MAIN', ...base });
   if (st.settings.popups) scripts.push({ id: 'sarab-popups', js: ['content/popups.js'], world: 'MAIN', ...base, allFrames: false });
   if (st.settings.cookies) scripts.push({ id: 'sarab-consent', js: ['content/consent.js'], ...base });
+  if (st.settings.annoyances) scripts.push({ id: 'sarab-annoy', js: ['content/annoy.js'], world: 'MAIN', ...base, allFrames: false });
   if (st.settings.twitch && !allow.includes('twitch.tv')) {
     scripts.push({ id: 'sarab-twitch', js: ['content/twitch.js'], world: 'MAIN', matches: ['*://*.twitch.tv/*'], allFrames: true, runAt: 'document_start', persistAcrossSessions: true });
   }
   await chrome.scripting.registerContentScripts(scripts);
 }
 
+let allowCache = null;
+async function getAllowCache() { if (!allowCache) allowCache = new Set(effectiveAllowlist(await getState())); return allowCache; }
 async function applyAll() {
   const st = await getState();
-  await syncDynamicRules(st);
-  await registerScripts(st);
+  allowCache = new Set(effectiveAllowlist(st));
+  try { await syncDynamicRules(st); } catch (e) { console.warn('Sarab rules', e); }
+  try { await registerScripts(st); } catch (e) { console.warn('Sarab scripts', e); }
   await chrome.storage.session.set({ schedKey: effectiveAllowlist(st).sort().join(',') });
+  await registerScriptletUserScripts();
 }
 
 /* ======================= قوائم الحجب العالمية (فكرة 1) ======================= */
@@ -173,19 +220,27 @@ async function buildCaches() {
   const st = await getState();
   const lists = await getLists();
   const comp = await enabledCompiled(st, lists);
-  const cosmetic = new Map(), exc = new Map();
+  const cosmetic = new Map(), exc = new Map(), scriptlets = new Map(), scriptletExc = new Map();
   let cookieGeneric = [];
   const popupDomains = new Set(), trackerDomains = new Set(BUILTIN_TRACKERS), adDomains = new Set(builtinAdDomains);
   for (const c of comp) {
     for (const [d, sels] of Object.entries(c.data.cosmetic || {})) cosmetic.set(d, (cosmetic.get(d) || []).concat(sels));
     for (const [d, sels] of Object.entries(c.data.cosmeticExc || {})) exc.set(d, (exc.get(d) || []).concat(sels));
-    if (c.cat === 'cookie') cookieGeneric = cookieGeneric.concat(c.data.generic || []);
+    for (const [d, arr] of Object.entries(c.data.scriptlets || {})) scriptlets.set(d, (scriptlets.get(d) || []).concat(arr));
+    for (const [d, arr] of Object.entries(c.data.scriptletExc || {})) { const set = scriptletExc.get(d) || new Set(); for (const x of arr) set.add(x); scriptletExc.set(d, set); }
+    if (c.cat === 'cookie' || c.cat === 'annoy') cookieGeneric = cookieGeneric.concat(c.data.generic || []);
     for (const d of c.data.popupDomains || []) popupDomains.add(d);
     if (c.cat === 'phishing') continue;
     const target = c.cat === 'trackers' ? trackerDomains : adDomains;
     for (const d of c.data.domains || []) target.add(d);
   }
-  caches = { cosmetic, exc, cookieGeneric: [...new Set(cookieGeneric)], popupDomains, trackerDomains, adDomains };
+  const genericIndex = new Map(), genericAlways = [];
+  for (const sel of new Set(cookieGeneric)) {
+    const m = sel.match(/[#.][A-Za-z_][\w-]*/);
+    if (m) { const k = m[0]; const a = genericIndex.get(k); if (a) a.push(sel); else genericIndex.set(k, [sel]); }
+    else if (genericAlways.length < 1500) genericAlways.push(sel);
+  }
+  caches = { cosmetic, exc, scriptlets, scriptletExc, genericIndex, genericAlways, popupDomains, trackerDomains, adDomains };
   return caches;
 }
 const getCaches = async () => caches || buildCaches();
@@ -220,6 +275,7 @@ async function applyLists() {
   await chrome.storage.local.set({ listSummary: { rules: rules.length, domains: built.domainCount, phish: built.phishCount || 0, truncated: built.truncated, t: Date.now() } });
   caches = null;
   await buildCaches();
+  await registerScriptletUserScripts();
 }
 
 async function updateLists(force) {
@@ -237,7 +293,7 @@ async function updateLists(force) {
       const p = SarabFilters.parseList(text);
       await chrome.storage.local.set({ ['fl_' + l.id]: p });
       l.lastUpdate = now; l.error = '';
-      l.counts = { domains: p.domains.length, rules: p.urlRules.length + p.allowRules.length, cosmetic: Object.values(p.cosmetic).reduce((n, a) => n + a.length, 0) + p.generic.length };
+      l.counts = { domains: p.domains.length, rules: p.urlRules.length + p.allowRules.length, cosmetic: Object.values(p.cosmetic).reduce((n, a) => n + a.length, 0) + p.generic.length + Object.values(p.scriptlets).reduce((n, a) => n + a.length, 0) };
       changed = true;
     } catch (e) {
       l.error = String(e.message || e).slice(0, 120);
@@ -273,7 +329,7 @@ function scheduleFlush() {
 }
 function bump(kind, n = 1, bytes = 0, site) {
   const d = today();
-  const day = stats.days[d] = stats.days[d] || { ads: 0, trackers: 0, popups: 0, cookies: 0, phishing: 0, bytes: 0 };
+  const day = stats.days[d] = stats.days[d] || { ads: 0, trackers: 0, popups: 0, cookies: 0, phishing: 0, cleaned: 0, annoy: 0, bytes: 0 };
   day[kind] = (day[kind] || 0) + n;
   day.bytes += bytes;
   if (site) {
@@ -302,7 +358,18 @@ async function countBlocked(d) {
 chrome.webRequest.onErrorOccurred.addListener((d) => {
   if (d.error === 'net::ERR_BLOCKED_BY_CLIENT') countBlocked(d);
 }, { urls: ['<all_urls>'] });
+const TRACK_SET = new Set(TRACK_PARAMS.map(p => p.toLowerCase()));
 chrome.webRequest.onBeforeRedirect.addListener((d) => {
+  if (d.redirectUrl && !d.redirectUrl.startsWith(EXT_ORIGIN) && (d.type === 'main_frame' || d.type === 'sub_frame')) {
+    try {
+      const a = new URL(d.url), b = new URL(d.redirectUrl);
+      const had = [...a.searchParams.keys()].some(k => TRACK_SET.has(k.toLowerCase()));
+      if (had && a.origin === b.origin && a.pathname === b.pathname && ![...b.searchParams.keys()].some(k => TRACK_SET.has(k.toLowerCase()))) {
+        loadStats().then(() => bump('cleaned', 1, 0, ''));
+      }
+    } catch (e) {}
+    return;
+  }
   if (!d.redirectUrl || !d.redirectUrl.startsWith(EXT_ORIGIN)) return;
   if (d.type === 'main_frame' && d.redirectUrl.startsWith(EXT_ORIGIN + 'blocked/')) return recordPhish(d);
   countBlocked(d);
@@ -332,6 +399,71 @@ chrome.webNavigation.onCommitted.addListener(async (d) => {
   scheduleFlush();
 });
 chrome.tabs.onRemoved.addListener(async (id) => { await loadStats(); delete tabs[id]; scheduleFlush(); });
+
+/* ======================= السكربتات المضادة (Scriptlets) ======================= */
+function scriptletsFor(c, host) {
+  const list = [], exc = new Set();
+  let h = host;
+  while (h) {
+    for (const a of c.scriptlets.get(h) || []) list.push(a);
+    for (const x of c.scriptletExc.get(h) || []) exc.add(x);
+    const i = h.indexOf('.'); if (i < 0) break; h = h.slice(i + 1);
+  }
+  const seen = new Set();
+  return list.filter(a => { const k = JSON.stringify(a); if (exc.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+}
+/* الطريقة الأساسية: userScripts — تُحقن قبل أي سكربت للصفحة (تحتاج خيار "Allow User Scripts" في تفاصيل الإضافة) */
+async function userScriptsReady() {
+  try { if (!chrome.userScripts) return false; await chrome.userScripts.getScripts(); return true; } catch (e) { return false; }
+}
+async function registerScriptletUserScripts() {
+  const ready = await userScriptsReady();
+  await chrome.storage.session.set({ userScriptsReady: ready });
+  if (!ready) return false;
+  try { await chrome.userScripts.unregister(); } catch (e) {}
+  const c = await getCaches();
+  const allow = await getAllowCache();
+  const domains = [...c.scriptlets.keys()].filter(d => !allow.has(d)).sort();
+  if (!domains.length) return true;
+  const lib = sarabRunScriptlets.toString();
+  const excl = [...allow].flatMap(d => [`*://${d}/*`, `*://*.${d}/*`]);
+  const CH = 150;
+  const scripts = [];
+  for (let i = 0; i < domains.length; i += CH) {
+    const part = domains.slice(i, i + CH);
+    const data = {};
+    for (const d of part) data[d] = scriptletsFor(c, d);
+    const code = '(function(){' + lib + '\nvar D=' + JSON.stringify(data) + ';var h=location.hostname.replace(/^www\\./,"").toLowerCase();var out=[];' +
+      'while(h){if(D[h])out=out.concat(D[h]);var i=h.indexOf(".");if(i<0)break;h=h.slice(i+1);}if(out.length)sarabRunScriptlets(out);})();';
+    scripts.push({
+      id: 'sl' + (i / CH), matches: part.flatMap(d => [`*://${d}/*`, `*://*.${d}/*`]), excludeMatches: excl.length ? excl : undefined,
+      js: [{ code }], world: 'MAIN', runAt: 'document_start', allFrames: true
+    });
+  }
+  try { await chrome.userScripts.register(scripts); return true; }
+  catch (e) { console.warn('Sarab userScripts', e); await chrome.storage.session.set({ userScriptsReady: false }); return false; }
+}
+
+/* الطريقة الاحتياطية: حقن عند بدء تحميل الصفحة (قد يتأخر عن سكربتات الصفحة الأولى) */
+chrome.webNavigation.onCommitted.addListener(async (d) => {
+  if (!/^https?:/.test(d.url)) return;
+  const { userScriptsReady: usr } = await chrome.storage.session.get('userScriptsReady');
+  if (usr) return;
+  const c = await getCaches();
+  if (!c.scriptlets.size) return;
+  let host;
+  try { host = norm(new URL(d.url).hostname); } catch (e) { return; }
+  const list = scriptletsFor(c, host);
+  if (!list.length) return;
+  const allow = await getAllowCache();
+  let site = host;
+  if (d.frameId !== 0) { await loadStats(); site = (tabs[d.tabId] && tabs[d.tabId].site) || host; }
+  if (allow.has(site) || allow.has(host)) return;
+  chrome.scripting.executeScript({
+    target: { tabId: d.tabId, frameIds: [d.frameId] }, world: 'MAIN', injectImmediately: true,
+    func: sarabRunScriptlets, args: [list]
+  }).catch(() => {});
+});
 
 /* ======================= النوافذ المنبثقة الدعائية (فكرة 3) ======================= */
 const openerOf = new Map();   // tabId الجديد → التبويب المصدر
@@ -494,7 +626,7 @@ chrome.alarms.onAlarm.addListener(async (a) => {
     await updateLists(false);
   } else if (a.name === 'update') {
     const st = await getState();
-    if (st.settings.updateCheck) await checkUpdate(false);
+    if (st.settings.updateCheck && !FROM_STORE) await checkUpdate(false);
   }
 });
 
@@ -544,7 +676,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     switch (msg.type) {
       case 'getSiteConfig': {
         const a = st.adaptive[h];
-        return reply({ level: a ? a.level : 1, videoAds: st.settings.videoAds, focus: (st.settings.focusSites || []).includes(h) });
+        return reply({ level: a ? a.level : 1, videoAds: st.settings.videoAds, annoyances: st.settings.annoyances,
+          survey: st.settings.cookies || st.settings.annoyances, focus: (st.settings.focusSites || []).includes(h) });
       }
       case 'getSiteState': {
         const { log = [], updateInfo } = await chrome.storage.local.get(['log', 'updateInfo']);
@@ -590,10 +723,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         const before = st.settings;
         const next = Object.assign({}, before, msg.settings);
         await chrome.storage.local.set({ settings: next });
-        const scriptKeys = ['fingerprint', 'popups', 'cookies', 'trackers', 'schedules', 'twitch'];
+        const scriptKeys = ['fingerprint', 'popups', 'cookies', 'trackers', 'schedules', 'twitch', 'cleanUrls', 'annoyances'];
         if (scriptKeys.some(k => JSON.stringify(before[k]) !== JSON.stringify(next[k]))) await applyAll();
-        if (before.trackers !== next.trackers || before.cookies !== next.cookies || before.phishing !== next.phishing) {
-          if (next.phishing && !before.phishing) await updateLists(false); else await applyLists();
+        if (before.trackers !== next.trackers || before.cookies !== next.cookies || before.phishing !== next.phishing || before.annoyances !== next.annoyances) {
+          if ((next.phishing && !before.phishing) || (next.annoyances && !before.annoyances)) await updateLists(false); else await applyLists();
         }
         return reply({ ok: true });
       }
@@ -625,24 +758,41 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
           const i = d.indexOf('.'); if (i < 0) break; d = d.slice(i + 1);
         }
         let list = [...sels].filter(s => !excl.has(s));
-        if (st.settings.cookies && (sender.frameId || 0) === 0) list = list.concat(c.cookieGeneric.filter(s => !excl.has(s)));
+        if (st.settings.annoyances) list = list.concat(APP_BANNER_CSS);
+        if (st.settings.hideChat) list = list.concat(CHAT_CSS);
         if (list.length) {
           const css = list.map(s => s + '{display:none!important}').join('\n');
           await chrome.scripting.insertCSS({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, css, origin: 'USER' }).catch(() => {});
         }
         return reply({ ok: true, count: list.length });
       }
+      case 'cosmeticSurvey': {
+        // قواعد الإخفاء العامة (كوكيز/إزعاجات): نحقن فقط ما يطابق عناصر موجودة في الصفحة
+        if (!sender.tab) return reply({ ok: true });
+        const c = await getCaches();
+        let d = h; const excl = new Set();
+        while (d) { for (const s of c.exc.get(d) || []) excl.add(s); const i = d.indexOf('.'); if (i < 0) break; d = d.slice(i + 1); }
+        const out = [];
+        if (msg.first) for (const s of c.genericAlways) if (!excl.has(s)) out.push(s);
+        for (const tok of msg.tokens || []) for (const s of c.genericIndex.get(tok) || []) if (!excl.has(s)) out.push(s);
+        if (out.length) {
+          await chrome.scripting.insertCSS({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] },
+            css: out.map(s => s + '{display:none!important}').join('\n'), origin: 'USER' }).catch(() => {});
+        }
+        return reply({ ok: true, count: out.length });
+      }
       case 'stat': {
         await loadStats();
         const site = sender.tab ? norm(new URL(sender.tab.url || 'http://x').hostname) : '';
-        if (['popups', 'cookies'].includes(msg.kind)) bump(msg.kind, 1, msg.kind === 'popups' ? 150000 : 0, site);
+        if (['popups', 'cookies', 'annoy'].includes(msg.kind)) bump(msg.kind, 1, msg.kind === 'popups' ? 150000 : 0, site);
         return reply({ ok: true });
       }
       case 'getDashboard': {
         await loadStats();
         const d = await chrome.storage.local.get(['log', 'adaptive', 'listSummary', 'updateInfo']);
         return reply({ settings: st.settings, allowlist: st.allowlist, stats, lists: await getLists(), listSummary: d.listSummary || null,
-          log: d.log || [], adaptive: d.adaptive || {}, updateInfo: d.updateInfo || null, version: chrome.runtime.getManifest().version, repo: UPDATE_REPO });
+          log: d.log || [], adaptive: d.adaptive || {}, updateInfo: d.updateInfo || null, version: chrome.runtime.getManifest().version, repo: UPDATE_REPO,
+          fromStore: FROM_STORE });
       }
       case 'updateLists': return reply({ lists: await updateLists(true) });
       case 'setListEnabled': {
@@ -667,6 +817,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         await applyLists();
         return reply({ lists: await getLists() });
       }
+      case 'userScriptsStatus': return reply({ ready: await registerScriptletUserScripts(), available: !!chrome.userScripts, id: chrome.runtime.id });
       case 'getBlocked': {
         const tid = sender.tab ? sender.tab.id : -1;
         let e = blockedTabs.get(tid);
@@ -691,8 +842,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
-// للاختبار: تحميل قائمة من نص مباشرة
-self.__sarabImportListText = async (id, text) => {
+// للاختبار فقط (نسخة المطوّر): تحميل قائمة من نص مباشرة
+if (!FROM_STORE) self.__sarabImportListText = async (id, text) => {
   const p = SarabFilters.parseList(text);
   const lists = await getLists();
   const l = lists.find(x => x.id === id);

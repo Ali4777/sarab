@@ -41,7 +41,7 @@ const fmtTime = (sec) => {
 };
 const estSeconds = (d) => d.bytes / 2.5e6 + ((d.ads || 0) + (d.trackers || 0)) * 0.015 + (d.popups || 0) * 3 + (d.cookies || 0) * 2;
 const dayKey = (dt) => dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
-const sumDays = (keys) => keys.reduce((a, k) => { const d = D.stats.days[k]; if (d) for (const f of ['ads', 'trackers', 'popups', 'cookies', 'phishing', 'bytes']) a[f] += d[f] || 0; return a; }, { ads: 0, trackers: 0, popups: 0, cookies: 0, phishing: 0, bytes: 0 });
+const sumDays = (keys) => keys.reduce((a, k) => { const d = D.stats.days[k]; if (d) for (const f of ['ads', 'trackers', 'popups', 'cookies', 'phishing', 'cleaned', 'annoy', 'bytes']) a[f] += d[f] || 0; return a; }, { ads: 0, trackers: 0, popups: 0, cookies: 0, phishing: 0, cleaned: 0, annoy: 0, bytes: 0 });
 
 /* ---------------- نظرة عامة (فكرة 8) ---------------- */
 function renderOverview() {
@@ -53,7 +53,7 @@ function renderOverview() {
     <div class="period"><h4>${T(label)}</h4>
       <div class="hero">${N(s.ads + s.trackers)}<small>${T('sAds')} + ${T('sTrackers')}</small></div>
       <dl><dt>${T('sAds')}</dt><dd>${N(s.ads)}</dd><dt>${T('sTrackers')}</dt><dd>${N(s.trackers)}</dd>
-      <dt>${T('sPopups')}</dt><dd>${N(s.popups)}</dd><dt>${T('sCookies')}</dt><dd>${N(s.cookies)}</dd><dt>${T('sPhishing')}</dt><dd>${N(s.phishing)}</dd>
+      <dt>${T('sPopups')}</dt><dd>${N(s.popups)}</dd><dt>${T('sCookies')}</dt><dd>${N(s.cookies)}</dd><dt>${T('sPhishing')}</dt><dd>${N(s.phishing)}</dd><dt>${T('sCleaned')}</dt><dd>${N(s.cleaned)}</dd><dt>${T('sAnnoy')}</dt><dd>${N(s.annoy)}</dd>
       <dt>${T('sData')}</dt><dd>${fmtBytes(s.bytes)}</dd><dt>${T('sTime')}</dt><dd>${fmtTime(estSeconds(s))}</dd></dl>
     </div>`).join('');
 
@@ -189,7 +189,7 @@ document.addEventListener('click', async (e) => {
 function renderLists() {
   const s = D.listSummary;
   $('listSummary').textContent = s ? T('listsSummary', N(s.rules), N(s.domains)) + (s.phish ? ' ' + T('listsPhish', N(s.phish)) : '') + (s.truncated ? ' ' + T('listsTrunc') : '') : '';
-  const cat = { ads: 'catAds', trackers: 'catTrackers', anti: 'catAnti', cookie: 'catCookie', phishing: 'catPhishing' };
+  const cat = { ads: 'catAds', trackers: 'catTrackers', anti: 'catAnti', cookie: 'catCookie', phishing: 'catPhishing', annoy: 'catAnnoy' };
   $('lists').innerHTML = D.lists.map(l => {
     const featOff = l.feature && !D.settings[l.feature];
     const c = l.counts;
@@ -226,7 +226,7 @@ $('addList').onclick = async () => {
 };
 
 /* ---------------- الخصوصية والمزايا ---------------- */
-const FEATURES = [['phishing', 'fPhishing'], ['twitch', 'fTwitch'], ['trackers', 'fTrackers'], ['fingerprint', 'fFingerprint'], ['cookies', 'fCookies'], ['popups', 'fPopups'],
+const FEATURES = [['phishing', 'fPhishing'], ['twitch', 'fTwitch'], ['cleanUrls', 'fClean'], ['annoyances', 'fAnnoy'], ['hideChat', 'fChat'], ['trackers', 'fTrackers'], ['fingerprint', 'fFingerprint'], ['cookies', 'fCookies'], ['popups', 'fPopups'],
   ['videoAds', 'fVideo'], ['notify', 'fNotify'], ['autoLearn', 'fLearn'], ['updateCheck', 'fUpdate']];
 function renderFeatures() {
   $('features').innerHTML = FEATURES.map(([k, l]) => `
@@ -323,6 +323,7 @@ $('bkFile').onchange = async () => {
 /* ---------------- حول والتحديثات (فكرة 12) ---------------- */
 function renderAbout() {
   $('ver').textContent = D.version;
+  $('updBar').hidden = !!D.fromStore; $('storeUpd').hidden = !D.fromStore;
   $('repoLink').href = 'https://github.com/' + D.repo;
   showUpd(D.updateInfo);
 }
@@ -338,9 +339,48 @@ function showUpd(u) {
 }
 $('checkUpd').onclick = async () => { $('checkUpd').disabled = true; showUpd(await send({ type: 'checkUpdate' })); $('checkUpd').disabled = false; };
 
+/* ---------------- حالة userScripts ---------------- */
+async function renderUserScripts() {
+  const r = await send({ type: 'userScriptsStatus' });
+  $('usBanner').hidden = !!(r && r.ready);
+  $('usOk').hidden = !(r && r.ready);
+  $('usOpen').onclick = () => chrome.tabs.create({ url: 'chrome://extensions/?id=' + (r && r.id) });
+}
+
+/* ---------------- مشاركة القواعد المتعلَّمة (قائمة التخفّي المشتركة) ---------------- */
+function learnedRulesText() {
+  const lines = [];
+  for (const [site, a] of Object.entries(D.adaptive || {})) {
+    const sels = a.learned || [], anti = a.antiHosts || [];
+    if (!sels.length && !anti.length) continue;
+    lines.push('! ' + site);
+    for (const s of sels) lines.push(site + '##' + s);
+    for (const h of anti) lines.push('||' + h + '^');
+  }
+  return lines.join('\n');
+}
+$('shareRules').onclick = () => {
+  const txt = learnedRulesText();
+  $('shareTxt').value = txt || T('shareEmpty');
+  $('shareCopy').disabled = $('shareSend').disabled = !txt;
+  $('shareMsg').textContent = '';
+  $('shareDlg').showModal();
+};
+$('shareClose').onclick = () => $('shareDlg').close();
+$('shareCopy').onclick = async () => { await navigator.clipboard.writeText($('shareTxt').value); $('shareMsg').textContent = T('shareCopied'); };
+$('shareSend').onclick = async () => {
+  const txt = $('shareTxt').value;
+  const sites = Object.keys(D.adaptive || {}).filter(s => (D.adaptive[s].learned || []).length || (D.adaptive[s].antiHosts || []).length);
+  const base = 'https://github.com/' + D.repo + '/issues/new?template=rules.yml&title=' + encodeURIComponent('[Rules] ' + sites.slice(0, 3).join(', ')) +
+    '&site=' + encodeURIComponent(sites.join(', '));
+  let url = base + '&rules=' + encodeURIComponent(txt);
+  if (url.length > 7500) { await navigator.clipboard.writeText(txt); $('shareMsg').textContent = T('shareLong'); url = base; }
+  chrome.tabs.create({ url });
+};
+
 /* ---------------- اللغة والتحديث المباشر ---------------- */
 $('lang').onchange = async () => { await send({ type: 'saveSettings', settings: { lang: $('lang').value } }); load(); };
 let reloadTimer = null;
 chrome.storage.onChanged.addListener(() => { clearTimeout(reloadTimer); reloadTimer = setTimeout(load, 800); });
 route();
-load();
+load().then(renderUserScripts);

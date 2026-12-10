@@ -9,7 +9,7 @@ const dash = (hash) => chrome.tabs.create({ url: chrome.runtime.getURL('dashboar
   gbApply(lang);
   $('openDash').onclick = () => dash('');
   $('openLog').onclick = () => dash('#log');
-  const forced = new URLSearchParams(location.search).get('tabId');   // للاختبار فقط
+  const forced = ('update_url' in chrome.runtime.getManifest()) ? null : new URLSearchParams(location.search).get('tabId');   // للاختبار فقط (نسخة المطوّر)
   [tab] = forced ? [await chrome.tabs.get(Number(forced))] : await chrome.tabs.query({ active: true, currentWindow: true });
   let url;
   try { url = new URL(tab.url); } catch (e) {}

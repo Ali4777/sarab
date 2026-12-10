@@ -96,7 +96,19 @@ const GB_I18N = {
     bTitle: 'تحذير: موقع خطير', bText: 'منع سراب فتح هذه الصفحة لأنها مدرجة في قوائم مواقع التصيّد أو البرمجيات الخبيثة.',
     bWhy1: 'قد تحاول سرقة كلمات المرور أو بيانات البطاقة والحساب البنكي.', bWhy2: 'قد تقلّد موقعًا معروفًا (بنك، بريد، متجر، شركة توصيل).', bWhy3: 'لا تُدخل أي بيانات فيها حتى لو بدت مألوفة.',
     bBack: '⬅️ الرجوع للأمان', bProceed: 'أعرف المخاطر — المتابعة على مسؤوليتي', bConfirm: 'هل أنت متأكد من فتح {0}؟ سيُسمح به حتى إغلاق المتصفح.',
-    bUnknown: '(رابط غير معروف)', bBy: 'حماية سراب من التصيّد'
+    bUnknown: '(رابط غير معروف)', bBy: 'حماية سراب من التصيّد',
+    fClean: 'تنظيف الروابط', fCleanD: 'يحذف أكواد التتبّع من الروابط تلقائيًا (utm_ وfbclid وgclid…) فتصير الروابط نظيفة وقصيرة ولا تكشف من أين أتيت.',
+    fAnnoy: 'حجب الإزعاجات', fAnnoyD: 'يمنع طلبات "اسمح بالإشعارات"، ونوافذ "اشترك في النشرة"، والفيديو العائم، وشرائط "افتح في التطبيق"، مع قائمة Fanboy للإزعاجات.',
+    fChat: 'إخفاء أزرار الدردشة العائمة', fChatD: 'يخفي فقاعات الدعم والدردشة (Intercom، Tawk، Zendesk…). اتركه متوقفًا إذا كنت تحتاج التواصل مع الدعم.',
+    sCleaned: 'روابط نُظّفت', sAnnoy: 'إزعاجات مُنعت', catAnnoy: 'إزعاجات',
+    usTitle: '⚡ فعّل "Allow User Scripts" لأقوى حماية من كشف الحاجب',
+    usText: 'السكربتات المضادة تعمل الآن بالطريقة الاحتياطية وقد تتأخر عن بعض المواقع. فعّل خيار "Allow User Scripts" في صفحة تفاصيل سراب لتعمل قبل أي سكربت للموقع.',
+    usBtn: 'فتح صفحة تفاصيل سراب', usOk: '✓ السكربتات المضادة تعمل بالطريقة الأقوى',
+    shareBtn: '📤 مشاركة القواعد المتعلَّمة', shareTitle: 'مشاركة القواعد مع مستخدمي سراب',
+    shareText: 'هذه القواعد التي تعلّمها سراب بعد ما اكتشفته المواقع. شاركها لتُضاف لقائمة تخفّي سراب فيستفيد منها الجميع. لا تحتوي أي بيانات شخصية.',
+    shareCopy: 'نسخ', shareSend: 'إرسال عبر GitHub', shareCopied: 'تم النسخ ✓', shareEmpty: 'لا توجد قواعد متعلَّمة بعد.', shareClose: 'إغلاق',
+    shareLong: 'القواعد طويلة: نسختها لك، الصقها في خانة القواعد بصفحة GitHub.',
+    storeUpdates: 'التحديثات تتم تلقائيًا من متجر Chrome.'
   },
   en: {
     appName: 'Sarab', appSub: 'The ad blocker sites can’t see',
@@ -182,7 +194,19 @@ const GB_I18N = {
     bTitle: 'Warning: dangerous site', bText: 'Sarab stopped this page because it is listed as a phishing or malware site.',
     bWhy1: 'It may try to steal passwords, card details or bank logins.', bWhy2: 'It may imitate a well-known site (bank, email, store, delivery company).', bWhy3: 'Don’t enter any information there, even if it looks familiar.',
     bBack: '⬅️ Back to safety', bProceed: 'I understand the risk — continue anyway', bConfirm: 'Are you sure you want to open {0}? It will be allowed until you close the browser.',
-    bUnknown: '(unknown address)', bBy: 'Sarab phishing protection'
+    bUnknown: '(unknown address)', bBy: 'Sarab phishing protection',
+    fClean: 'Clean URLs', fCleanD: 'Removes tracking codes from links automatically (utm_, fbclid, gclid…) so links stay short and clean and don’t reveal where you came from.',
+    fAnnoy: 'Block annoyances', fAnnoyD: 'Stops “allow notifications” prompts, “subscribe to our newsletter” popups, floating videos and “open in app” banners, plus Fanboy’s Annoyance List.',
+    fChat: 'Hide floating chat buttons', fChatD: 'Hides support/chat bubbles (Intercom, Tawk, Zendesk…). Leave it off if you need to contact support.',
+    sCleaned: 'Links cleaned', sAnnoy: 'Annoyances blocked', catAnnoy: 'Annoyances',
+    usTitle: '⚡ Turn on “Allow User Scripts” for the strongest anti-detection',
+    usText: 'Anti-detection scriptlets are running in fallback mode and may be too late for some sites. Turn on “Allow User Scripts” on Sarab’s details page so they run before any site script.',
+    usBtn: 'Open Sarab’s details page', usOk: '✓ Anti-detection scriptlets run in the strongest mode',
+    shareBtn: '📤 Share learned rules', shareTitle: 'Share rules with Sarab users',
+    shareText: 'These are the rules Sarab learned after sites detected it. Share them so they’re added to the Sarab stealth list for everyone. No personal data is included.',
+    shareCopy: 'Copy', shareSend: 'Send via GitHub', shareCopied: 'Copied ✓', shareEmpty: 'No learned rules yet.', shareClose: 'Close',
+    shareLong: 'The rules are long: they were copied for you — paste them into the Rules box on GitHub.',
+    storeUpdates: 'Updates are installed automatically by the Chrome Web Store.'
   }
 };
 

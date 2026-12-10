@@ -59,6 +59,7 @@
       <input id="fSite" data-i18n-ph="searchPh">
       <button class="ghost" id="exportCsv" data-i18n="export"></button>
       <button class="danger" id="clearLog" data-i18n="clearLog"></button>
+      <button id="shareRules" data-i18n="shareBtn"></button>
     </div>
     <table><thead><tr><th data-i18n="thTime"></th><th data-i18n="thSite"></th><th data-i18n="thResult"></th><th data-i18n="thMethod"></th><th data-i18n="thDetail"></th><th data-i18n="thAction"></th></tr></thead><tbody id="rows"></tbody></table>
     <h3 data-i18n="sitesTitle"></h3>
@@ -69,6 +70,8 @@
   <!-- القوائم -->
   <section id="s-lists" hidden>
     <h2 data-i18n="navLists"></h2>
+    <div class="us-banner" id="usBanner" hidden><b data-i18n="usTitle"></b><p data-i18n="usText"></p><button id="usOpen" data-i18n="usBtn"></button></div>
+    <p class="hint ok" id="usOk" hidden data-i18n="usOk"></p>
     <p class="hint" data-i18n="listsIntro"></p>
     <div class="bar"><button id="updateLists" data-i18n="updateNow"></button><span id="listSummary" class="hint"></span></div>
     <table><thead><tr><th></th><th data-i18n="thList"></th><th data-i18n="thType"></th><th data-i18n="thRules"></th><th data-i18n="thUpdated"></th><th data-i18n="thStatus"></th><th></th></tr></thead><tbody id="lists"></tbody></table>
@@ -129,7 +132,8 @@
         <h2 data-i18n="appName"></h2>
         <p data-i18n="aboutText"></p>
         <p><span data-i18n="version"></span>: <b id="ver"></b></p>
-        <div class="bar"><button id="checkUpd" data-i18n="checkNow"></button><span id="updMsg" class="hint"></span></div>
+        <div class="bar" id="updBar"><button id="checkUpd" data-i18n="checkNow"></button><span id="updMsg" class="hint"></span></div>
+        <p class="hint" id="storeUpd" hidden data-i18n="storeUpdates"></p>
         <p class="hint" id="updHow" hidden data-i18n="howUpdate"></p>
         <p><a id="repoLink" target="_blank" data-i18n="repo"></a></p>
         <p class="credit2">Created By <a href="https://www.linkedin.com/in/ali-almutleeg-4b5b35156/" target="_blank">Ali Almutleeg</a></p>
@@ -137,6 +141,13 @@
     </div>
   </section>
 </main>
+<dialog id="shareDlg">
+  <h3 data-i18n="shareTitle"></h3>
+  <p class="hint" data-i18n="shareText"></p>
+  <textarea id="shareTxt" readonly dir="ltr"></textarea>
+  <div class="bar"><button id="shareCopy" data-i18n="shareCopy"></button><button id="shareSend" class="ghost" data-i18n="shareSend"></button>
+    <span class="hint" id="shareMsg"></span><span style="flex:1"></span><button class="ghost" id="shareClose" data-i18n="shareClose"></button></div>
+</dialog>
 <script src="../i18n.js"></script>
 <script src="dashboard.js"></script>
 </body>

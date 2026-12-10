@@ -15,6 +15,10 @@
 | 🛡️ **حجب خفي** | السكربتات الإعلانية تُستبدل ببدائل وهمية تعمل "بنجاح"، وطلبات الإعلانات ترجع 200 فارغة، ولا تُلمس عناصر الطُعم. |
 | 🧠 **يتعلّم من الاصطياد** | سجل لكل مرة يُكتشف فيها، ويتعلّم تلقائيًا: يخفي النافذة مسبقًا، ويحيّد سكربت المكافحة (Admiral، AdRecover…)، ويرفع مستوى التخفي. |
 | 📚 **قوائم عالمية** | EasyList، Liste AR العربية، EasyPrivacy، قائمة مكافحة الكشف، قائمة الكوكيز — تتحدّث تلقائيًا كل يوم، مع دعم قوائم خاصة. |
+| 🧩 **سكربتات مضادة** | يدعم أوامر `+js()` و`#$#` من قوائم uBlock وABP لتعطيل كشف الحاجب قبل أن يعمل (يحتاج خيار Allow User Scripts). |
+| 🤝 **قائمة تخفٍّ مشتركة** | `filters/sarab.txt`: قواعد يشاركها المستخدمون من لوحة سراب، تُراجع وتُدمج تلقائيًا بوسم `approved`. |
+| 🔗 **تنظيف الروابط** | يحذف utm_ وfbclid وgclid وغيرها من الروابط. |
+| 🔕 **حجب الإزعاجات** | طلبات الإشعارات، نوافذ النشرة البريدية، الفيديو العائم، شرائط "افتح في التطبيق"، وإخفاء اختياري للدردشة. |
 | 🎮 **إعلانات تويتش** | يحجب الإعلانات المدموجة داخل البث: ينتقل لنسخة بلا إعلان من نفس البث، أو يحذف مقاطع الإعلان. |
 | 🛡️ **الحماية من التصيّد** | يمنع فتح مواقع التصيّد والبرمجيات الخبيثة (قوائم تتحدّث يوميًا) ويعرض صفحة تحذير. |
 | 🕵️ **حجب المتعقّبين** | Google Analytics، Facebook Pixel، Hotjar وغيرها، مع قائمة "من يتعقّبك هنا؟" لكل موقع. |
@@ -43,7 +47,7 @@
 
 **Sarab** (“mirage”) is a Manifest V3 browser extension for Brave, Chrome and Edge. It blocks ads and trackers while fooling anti-adblock tools: the site sees a *mirage* of ads that loaded fine, while nothing actually did.
 
-**Highlights:** Twitch ad blocking (stream-level, with ad-free backup streams), phishing & malware site protection with a warning page, stealth blocking with fake ad libraries (GPT, AdSense, Analytics, FuckAdBlock, Admiral, AdRecover), a detection log with auto-learning and stealth levels, daily-updated community filter lists (EasyList, Liste AR, EasyPrivacy, anti-adblock, cookie list), tracker blocking with a per-site “who tracks you” panel, fingerprint protection, cookie-banner auto-reject, popup blocking, video-ad skipping, “I’m in a hurry” focus mode, statistics dashboard, per-site schedules, backup export/import, GitHub update checks, and a full Arabic/English UI.
+**Highlights:** anti-detection scriptlets (uBO `+js()` and ABP `#$#`, run via the userScripts API), a shared community stealth list with an approval workflow, URL tracking-parameter cleaning, annoyance blocking, Twitch ad blocking (stream-level, with ad-free backup streams), phishing & malware site protection with a warning page, stealth blocking with fake ad libraries (GPT, AdSense, Analytics, FuckAdBlock, Admiral, AdRecover), a detection log with auto-learning and stealth levels, daily-updated community filter lists (EasyList, Liste AR, EasyPrivacy, anti-adblock, cookie list), tracker blocking with a per-site “who tracks you” panel, fingerprint protection, cookie-banner auto-reject, popup blocking, video-ad skipping, “I’m in a hurry” focus mode, statistics dashboard, per-site schedules, backup export/import, GitHub update checks, and a full Arabic/English UI.
 
 **Install:** download the latest [release](../../releases/latest), unzip, open `chrome://extensions`, enable *Developer mode*, click *Load unpacked*.
 
@@ -58,6 +62,11 @@ content/fp.js          Fingerprint protection
 content/consent.js     Cookie-banner auto-reject
 content/popups.js      Popup blocking
 content/twitch.js      Twitch stream-ad blocking (player worker hook)
+content/annoy.js       Notification-prompt blocking
+lib/scriptlets.js      Anti-detection scriptlet library
+filters/sarab.txt      Sarab Community stealth list (served from this repo)
+store/                 Chrome Web Store listing, screenshots and publishing guide
+tools/build.sh         Builds the GitHub and Chrome Web Store packages
 blocked/               Phishing warning page
 stubs/                 Fake ad/analytics libraries served instead of the real ones
 rules/                 Built-in ad and tracker rulesets
@@ -65,8 +74,11 @@ popup/, dashboard/     UI (Arabic / English)
 docs/                  Landing page (GitHub Pages)
 ```
 
+### Sharing rules
+Users send learned rules from the dashboard as a GitHub issue (form: `rules.yml`). Add the `approved` label and the `Merge approved rules` action validates the lines and appends them to `filters/sarab.txt`, which every Sarab install downloads daily.
+
 ### Releasing
-Push a tag like `v2.0.1` — the included GitHub Action zips the extension and attaches it to a release. Installed copies of Sarab detect it within 12 hours.
+Push a tag like `v2.0.1` — the included GitHub Action builds both packages (GitHub and Chrome Web Store) and attaches them to a release. Installed copies of Sarab detect it within 12 hours.
 
 ### License
 MIT © Ali Almutleeg

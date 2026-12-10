@@ -1,0 +1,14 @@
+! Title: Sarab Community — قائمة تخفّي سراب
+! Description: Rules learned and shared by Sarab users to stay invisible to anti-adblock systems.
+! Homepage: https://github.com/Ali4777/sarab
+! Expires: 1 day
+! License: MIT
+!
+! كيف تُضاف القواعد: من لوحة سراب ← سجل الاكتشافات ← "مشاركة القواعد المتعلَّمة"،
+! ثم يراجعها المشرف ويضيف لها وسم approved على GitHub فتُدمج هنا تلقائيًا.
+!
+! ---- kooora.com: Admiral (دومين عشوائي) + AdRecover ----
+||gladysway.com^
+||delivery.adrecover.com^
+!
+! ---- Submitted rules (auto-appended) ----

@@ -35,6 +35,7 @@
     try {
       const d = JSON.parse(e.detail);
       if (d.type === 'popup_blocked') chrome.runtime.sendMessage({ type: 'stat', kind: 'popups' }).catch(() => {});
+      else if (d.type === 'annoy_blocked') chrome.runtime.sendMessage({ type: 'stat', kind: 'annoy' }).catch(() => {});
       else log(d.type, d.detail);
     } catch (err) {}
   }, true);
@@ -291,12 +292,69 @@
     return true;
   };
 
+  /* ---------- 4.7) الإزعاجات: نوافذ "اشترك في النشرة" والفيديو العائم ---------- */
+  const NEWSLETTER = /(newsletter|subscribe|sign up for|join our (mailing|email)|get \d+% off|exclusive (offers|deals)|stay (updated|in the loop)|اشترك|اشتراك|النشرة|القائمة البريدية|بريدك الإلكتروني|احصل على خصم)/i;
+  const killNewsletter = () => {
+    if (!isTop || !document.body) return;
+    let found = false;
+    for (const el of document.body.querySelectorAll('div, section, aside, dialog, form, [role="dialog"]')) {
+      if (hidden.has(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed' && el.tagName !== 'DIALOG' && el.getAttribute('aria-modal') !== 'true') continue;
+      if (!el.querySelector('input[type="email"], input[name*="email" i]') || el.querySelector('input[type="password"]')) continue;
+      const txt = (el.innerText || '').slice(0, 1500);
+      if (txt.length > 1500 || !NEWSLETTER.test(txt)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 200 || r.height < 100) continue;
+      hide(el); found = true;
+    }
+    if (found) {
+      wallRemovedAt = Date.now();
+      try { killWalls(); } catch (e) {}
+      chrome.runtime.sendMessage({ type: 'stat', kind: 'annoy' }).catch(() => {});
+    }
+  };
+  const killFloatingVideo = () => {
+    if (!isTop || !document.body || scrollY < 300) return;
+    for (const v of document.querySelectorAll('video, iframe[src*="player" i], iframe[src*="embed" i]')) {
+      let el = v, box = null;
+      for (let i = 0; i < 6 && el && el !== document.body; i++, el = el.parentElement) {
+        if (getComputedStyle(el).position === 'fixed') { box = el; break; }
+      }
+      if (!box || hidden.has(box)) continue;
+      const r = box.getBoundingClientRect();
+      const small = r.width < innerWidth * 0.5 && r.height < innerHeight * 0.5 && r.width > 120;
+      const corner = r.bottom > innerHeight * 0.55 || r.top < innerHeight * 0.3;
+      if (small && corner) { hide(box); chrome.runtime.sendMessage({ type: 'stat', kind: 'annoy' }).catch(() => {}); }
+    }
+  };
+
+  /* ---------- 4.8) مسح الصفحة لقواعد الإخفاء العامة (كوكيز/إزعاجات): نرسل أسماء الكلاسات والـID الموجودة فقط ---------- */
+  const sentTokens = new Set();
+  let surveyFirst = true;
+  const survey = () => {
+    if (!cfg.survey || !document.documentElement) return;
+    const fresh = [];
+    for (const el of document.querySelectorAll('[id], [class]')) {
+      if (el.id && typeof el.id === 'string') { const k = '#' + el.id; if (!sentTokens.has(k)) { sentTokens.add(k); fresh.push(k); } }
+      const cl = el.classList;
+      if (cl) for (let i = 0; i < cl.length; i++) { const k = '.' + cl[i]; if (!sentTokens.has(k)) { sentTokens.add(k); fresh.push(k); } }
+      if (sentTokens.size > 20000) break;
+    }
+    if (!fresh.length && !surveyFirst) return;
+    chrome.runtime.sendMessage({ type: 'cosmeticSurvey', host, tokens: fresh, first: surveyFirst }).catch(() => {});
+    surveyFirst = false;
+  };
+  let lastSurvey = 0;
+
   /* ---------- الحلقة الرئيسية (مخففة لتجنب استهلاك المعالج) ---------- */
   let scheduled = false;
   const run = () => {
     scheduled = false;
     try { cleanContainers(); } catch (e) {}
     try { checkNotices(); } catch (e) {}
+    if (cfg.annoyances) { try { killNewsletter(); killFloatingVideo(); } catch (e) {} }
+    if (Date.now() - lastSurvey > 1200) { lastSurvey = Date.now(); try { survey(); } catch (e) {} }
     try { scanNotices(false); } catch (e) {}
     if (isTop) { try { killWalls(); } catch (e) {} }
     if (isYouTube) { try { ytSkip(); } catch (e) {} }
@@ -311,6 +369,7 @@
     window.__gbStarted = true;
     for (const sc of document.querySelectorAll('script[src], iframe[src]')) checkAntiScript(sc);
     run();
+    addEventListener('scroll', () => { if (cfg.annoyances) { try { killFloatingVideo(); } catch (e) {} } }, { passive: true });
     new MutationObserver((muts) => {
       for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) pendingAdded.push(n);
       if (pendingAdded.length > 2000) pendingAdded.splice(0, pendingAdded.length - 2000);
